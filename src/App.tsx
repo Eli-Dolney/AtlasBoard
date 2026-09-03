@@ -34,6 +34,11 @@ const RewardToast = lazy(() => import('./components/RewardToast'))
 
 type Route = 'dashboard' | 'overview' | 'mind' | 'tables' | 'tasks' | 'graph' | 'templates' | 'notes' | 'calendar' | 'focus' | 'habits' | 'goals' | 'gantt' | 'gallery' | 'docs'
 
+type InstallPromptEvent = Event & {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
+
 // Navigation sections for sidebar
 const navSections = [
   {
@@ -85,12 +90,21 @@ function App() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [pomodoroOpen, setPomodoroOpen] = useState(false)
+  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null)
   const [rewardsReady,setRewardsReady]=useState(false)
   const [selectedAreas, setSelectedAreas] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('atlas-area-filter') || '[]') } catch { return [] } })
   const areas = useLiveQuery(() => db.areas.where('workspaceId').equals(workspaceId).sortBy('sort'), [workspaceId], [])
   useEffect(() => { void ensureLifeHub(workspaceId) }, [workspaceId])
   useEffect(() => { localStorage.setItem('atlas-area-filter', JSON.stringify(selectedAreas)) }, [selectedAreas])
   useEffect(()=>{const id=window.setTimeout(()=>setRewardsReady(true),1200);return()=>window.clearTimeout(id)},[])
+  useEffect(() => {
+    const onInstallPrompt = (event: Event) => {
+      event.preventDefault()
+      setInstallPrompt(event as InstallPromptEvent)
+    }
+    window.addEventListener('beforeinstallprompt', onInstallPrompt)
+    return () => window.removeEventListener('beforeinstallprompt', onInstallPrompt)
+  }, [])
   const [route, setRoute] = useState<Route>(() => {
     const hash = (window.location.hash || '').replace(/^#\/?/, '')
     if (hash.startsWith('tables')) return 'tables'
@@ -342,6 +356,15 @@ function App() {
               </div>
             </div>
             <div className="main-header-actions">
+              {installPrompt && (
+                <button className="install-app-pill" onClick={async () => {
+                  await installPrompt.prompt()
+                  await installPrompt.userChoice
+                  setInstallPrompt(null)
+                }}>
+                  ↓ Install app
+                </button>
+              )}
               <button className="local-save-pill" onClick={() => setSettingsOpen(true)} title="Open data safety settings">
                 <span className="local-save-dot" /> Saved on this device
               </button>

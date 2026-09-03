@@ -19,3 +19,9 @@ void ensureStarterData().then(() => {
 if ('Notification' in window) {
   if (Notification.permission === 'granted') startLocalReminders()
 }
+
+if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`)
+  })
+}

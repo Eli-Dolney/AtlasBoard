@@ -9,7 +9,7 @@
 
 **[Try the live demo](https://eli-dolney.github.io/AtlasBoard/)** · **[Run locally](#-quick-start)** · MIT licensed
 
-**[Download Atlas Home for Mac](https://github.com/Eli-Dolney/AtlasBoard/releases/latest)** — no Terminal required.
+**[Open and install Atlas Home](https://eli-dolney.github.io/AtlasBoard/)** — no Terminal required.
 
 ## 🚀 Overview
 
@@ -124,14 +124,13 @@ The Home dashboard can be tested without connecting to or changing an existing c
 
 ## Quick Start
 
-### Install the Mac app (easiest)
+### Install the app on a Mac (easiest)
 
-1. Open [Latest Release](https://github.com/Eli-Dolney/AtlasBoard/releases/latest).
-2. Download `arm64.dmg` for an Apple Silicon/M-series Mac, or `x64.dmg` for an older Intel Mac.
-3. Open the DMG and drag **Atlas Home** into **Applications**.
-4. Because this first release is not Apple-notarized, right-click **Atlas Home** and choose **Open** the first time.
+1. Open [Atlas Home](https://eli-dolney.github.io/AtlasBoard/) in Google Chrome.
+2. Click **Install app** inside Atlas Home. If the button is not visible, click Chrome's install icon at the right side of the address bar.
+3. Confirm **Install**. Atlas Home is added to Applications and can be kept in the Dock like a normal app.
 
-Updates installed on the same Mac keep the app's local data. Use **Settings → Data & Backup → Download / share copy** before moving to another computer. To move existing website data into the Mac app, download a copy from the website and restore it inside the app.
+Updates keep the app's local data. Use **Settings → Data & Backup → Download / share copy** before moving to another computer or changing browsers.
 
 ### Option A: Use instantly (no install)
 
