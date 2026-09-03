@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react'
 import { db } from '../lib/db'
 import { applyTheme, getStoredTheme, type ThemePreference } from '../lib/theme'
+import { createSafetyBackup, getSafetyBackupMeta, restoreLatestSafetyBackup } from '../lib/safetyBackup'
 import 'dexie-export-import'
 import { useLiveQuery } from 'dexie-react-hooks'
 
@@ -12,6 +13,7 @@ interface SettingsModalProps {
 export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const [isExporting, setIsExporting] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
+  const [backupMeta, setBackupMeta] = useState(() => getSafetyBackupMeta())
   const [activeTab, setActiveTab] = useState<'data' | 'areas' | 'appearance' | 'about'>('data')
   const [theme, setTheme] = useState<ThemePreference>(() => getStoredTheme())
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -23,13 +25,8 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const handleExport = async () => {
     try {
       setIsExporting(true)
-      const blob = await db.export()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `atlas-backup-${new Date().toISOString().slice(0, 10)}.json`
-      a.click()
-      URL.revokeObjectURL(url)
+      const meta = await createSafetyBackup('manual', true)
+      setBackupMeta(meta)
     } catch (error) {
       console.error('Export failed:', error)
       alert('Export failed. See console for details.')
@@ -46,15 +43,17 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     const file = e.target.files?.[0]
     if (!file) return
 
-    if (!confirm('This will overwrite all current data. Are you sure?')) {
+    if (!confirm('Restore this copy here? Atlas will first make a rescue backup of everything currently in this browser.')) {
       if (fileInputRef.current) fileInputRef.current.value = ''
       return
     }
 
     try {
       setIsImporting(true)
-      await db.import(file)
-      alert('Import successful! Reloading...')
+      const meta = await createSafetyBackup('before-import')
+      setBackupMeta(meta)
+      await db.import(file, { clearTablesBeforeImport: true, overwriteValues: true })
+      alert('Copy restored. Your rescue backup is still available in Settings.')
       window.location.reload()
     } catch (error) {
       console.error('Import failed:', error)
@@ -62,6 +61,21 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     } finally {
       setIsImporting(false)
       if (fileInputRef.current) fileInputRef.current.value = ''
+    }
+  }
+
+  const handleRestoreSafetyBackup = async () => {
+    if (!confirm('Go back to the most recent rescue backup? A new rescue backup will be made first.')) return
+    try {
+      setIsImporting(true)
+      await restoreLatestSafetyBackup()
+      alert('Rescue backup restored. Reloading…')
+      window.location.reload()
+    } catch (error) {
+      console.error('Safety restore failed:', error)
+      alert(error instanceof Error ? error.message : 'The rescue backup could not be restored.')
+    } finally {
+      setIsImporting(false)
     }
   }
 
@@ -79,7 +93,9 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     }
 
     try {
-      // Delete all data from all tables
+      const meta = await createSafetyBackup('before-reset', true)
+      setBackupMeta(meta)
+      // Delete all data from all tables after making a recoverable copy.
       await db.boards.clear()
       await db.lists.clear()
       await db.tasks.clear()
@@ -104,7 +120,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
       // Clear the welcome shown flag
       localStorage.removeItem('atlas-welcome-shown')
 
-      alert('All data has been deleted. Reloading...')
+      alert('The workspace was cleared. A rescue copy was downloaded first, and the latest copy remains available in this browser.')
       window.location.reload()
     } catch (error) {
       console.error('Reset failed:', error)
@@ -167,13 +183,17 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           {activeTab === 'areas' && <div className="space-y-4"><div><h3 className="font-medium">Life Areas</h3><p className="text-sm" style={{color:'var(--text-tertiary)'}}>Use colors to keep family, personal, work, and creative plans clear while seeing everything together.</p></div>{areas.map(a=><div key={a.id} className="flex items-center gap-3"><input type="color" value={a.color} onChange={e=>db.areas.update(a.id,{color:e.target.value})}/><input className="input flex-1" value={a.name} onChange={e=>db.areas.update(a.id,{name:e.target.value})}/><input className="input" style={{width:58}} value={a.icon} onChange={e=>db.areas.update(a.id,{icon:e.target.value})}/><button className="btn btn-ghost btn-sm" onClick={()=>db.areas.update(a.id,{archived:!a.archived})}>{a.archived?'Restore':'Archive'}</button></div>)}<button className="btn btn-secondary" onClick={()=>db.areas.add({id:`area-${crypto.randomUUID()}`,workspaceId:'default-ws',name:'New Area',color:'#14b8a6',icon:'●',sort:Date.now()})}>+ Add area</button></div>}
           {activeTab === 'data' && (
             <div className="space-y-6">
+              <div className="safety-card">
+                <div className="safety-card-icon">🛟</div>
+                <div><h3>Your safe trial</h3><p>Everything here is a separate copy on this device. Atlas never edits or deletes the calendar or task app you already use.</p><div className="safety-points"><span>✓ Existing apps stay untouched</span><span>✓ Rescue copy before restore or reset</span><span>✓ Download a copy whenever you want</span></div></div>
+              </div>
               {/* Backup & Restore */}
               <div>
                 <h3 className="font-medium mb-2" style={{ color: 'var(--text-primary)' }}>
-                  Backup & Restore
+                  Keep or share a copy
                 </h3>
                 <p className="text-sm mb-4" style={{ color: 'var(--text-tertiary)' }}>
-                  Export your entire database to a JSON file or restore from a backup.
+                  Download a complete copy to keep, or send it to your husband. Restoring a copy replaces only the data in this browser.
                 </p>
                 
                 <div className="flex gap-3">
@@ -182,7 +202,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                     disabled={isExporting || isImporting}
                     className="btn btn-primary flex-1"
                   >
-                    {isExporting ? 'Exporting...' : '⬇️ Export'}
+                    {isExporting ? 'Preparing copy…' : '⬇️ Download / share copy'}
                   </button>
 
                   <button
@@ -190,7 +210,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                     disabled={isExporting || isImporting}
                     className="btn btn-secondary flex-1"
                   >
-                    {isImporting ? 'Importing...' : '⬆️ Import'}
+                    {isImporting ? 'Restoring…' : '⬆️ Restore a copy'}
                   </button>
                   <input
                     ref={fileInputRef}
@@ -200,7 +220,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                     onChange={handleFileChange}
                   />
                 </div>
+                {backupMeta && <div className="backup-status"><span><b>Rescue copy ready</b><small>{new Date(backupMeta.createdAt).toLocaleString()}</small></span><button className="btn btn-ghost btn-sm" disabled={isImporting} onClick={handleRestoreSafetyBackup}>Undo with rescue copy</button></div>}
               </div>
+
+              <div className="sharing-note"><span>👥</span><div><b>Testing together</b><p>Sending a copy lets someone try the same setup safely. Changes do not sync live between devices yet, so each person keeps their own copy.</p></div></div>
 
               {/* Show Welcome Screen */}
               <div>
@@ -224,21 +247,20 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.2)' }}
               >
                 <h3 className="font-medium mb-2 text-red-600">
-                  ⚠️ Danger Zone
+                  Start over
                 </h3>
                 <p className="text-sm mb-4" style={{ color: 'var(--text-secondary)' }}>
-                  Delete all data and start fresh. This is useful if you want to:
+                  Clear this browser and start fresh. Atlas downloads a rescue copy first.
                 </p>
                 <ul className="text-sm mb-4 list-disc list-inside" style={{ color: 'var(--text-tertiary)' }}>
-                  <li>Push to GitHub without personal data</li>
-                  <li>Start completely fresh</li>
-                  <li>Fix database issues</li>
+                  <li>Your other calendar and task apps are not affected</li>
+                  <li>You can restore the downloaded copy later</li>
                 </ul>
                 <button
                   onClick={handleResetData}
                   className="btn btn-danger"
                 >
-                  🗑️ Delete All Data
+                  🗑️ Clear this workspace
                 </button>
               </div>
 
@@ -254,8 +276,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                       100% Local Storage
                     </h4>
                     <p className="text-sm" style={{ color: 'var(--text-tertiary)' }}>
-                      All your data is stored in your browser using IndexedDB. 
-                      Nothing is sent to any server. Your data stays on your device.
+                      Your data is saved in this browser. Nothing is sent to a server, and Atlas does not connect to or change your existing calendar.
                     </p>
                   </div>
                 </div>

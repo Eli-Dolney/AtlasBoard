@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: process.env.GITHUB_PAGES ? '/AtlasBoard/' : '/',
+  base: process.env.DESKTOP_APP ? './' : process.env.GITHUB_PAGES ? '/AtlasBoard/' : '/',
   plugins: [react()],
   build: {
     rollupOptions: {

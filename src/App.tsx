@@ -267,8 +267,8 @@ function App() {
       >
         <div className="sidebar-header">
           <div className="sidebar-brand" onClick={() => navigate('dashboard')} style={{ cursor: 'pointer' }}>
-            <div className="sidebar-brand-icon">AB</div>
-            <span>Atlas Boards</span>
+            <div className="sidebar-brand-icon">AH</div>
+            <span>Atlas Home</span>
           </div>
         </div>
 
@@ -342,6 +342,9 @@ function App() {
               </div>
             </div>
             <div className="main-header-actions">
+              <button className="local-save-pill" onClick={() => setSettingsOpen(true)} title="Open data safety settings">
+                <span className="local-save-dot" /> Saved on this device
+              </button>
               <AreaFilter areas={areas} selected={selectedAreas} onChange={setSelectedAreas} />
               <button
                 className="btn btn-ghost btn-icon"

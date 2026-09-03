@@ -9,9 +9,15 @@
 
 **[Try the live demo](https://eli-dolney.github.io/AtlasBoard/)** · **[Run locally](#-quick-start)** · MIT licensed
 
+**[Download Atlas Home for Mac](https://github.com/Eli-Dolney/AtlasBoard/releases/latest)** — no Terminal required.
+
 ## 🚀 Overview
 
 Atlas Boards is a powerful, local-only productivity workspace that combines the best of mind mapping, note-taking, task management, and knowledge organization. Built for privacy-conscious users who want professional-grade tools without cloud dependencies.
+
+### Safe family trial
+
+The Home dashboard can be tested without connecting to or changing an existing calendar or task app. **Settings → Data & Backup** can download a complete shareable copy, creates a browser rescue point before any restore, and downloads a rescue copy before the workspace is cleared. A family member can restore a shared copy in their own browser; live changes do not sync between devices yet.
 
 **🔒 100% Local** • **⚡ Lightning Fast** • **🎨 Beautiful UI** • **🔍 Global Search** • **📝 Rich Notes**
 
@@ -118,6 +124,15 @@ Atlas Boards is a powerful, local-only productivity workspace that combines the 
 
 ## Quick Start
 
+### Install the Mac app (easiest)
+
+1. Open [Latest Release](https://github.com/Eli-Dolney/AtlasBoard/releases/latest).
+2. Download `arm64.dmg` for an Apple Silicon/M-series Mac, or `x64.dmg` for an older Intel Mac.
+3. Open the DMG and drag **Atlas Home** into **Applications**.
+4. Because this first release is not Apple-notarized, right-click **Atlas Home** and choose **Open** the first time.
+
+Updates installed on the same Mac keep the app's local data. Use **Settings → Data & Backup → Download / share copy** before moving to another computer. To move existing website data into the Mac app, download a copy from the website and restore it inside the app.
+
 ### Option A: Use instantly (no install)
 
 Open the **[live demo](https://eli-dolney.github.io/AtlasBoard/)** in your browser. Data is saved in that browser only (IndexedDB). Use **Settings → Export** to back up your workspace.
@@ -125,6 +140,8 @@ Open the **[live demo](https://eli-dolney.github.io/AtlasBoard/)** in your brows
 ### Option B: Run locally (recommended for daily use)
 
 **Prerequisites:** Node.js 18+ and npm
+
+To download without Git, open the [AtlasBoard repository](https://github.com/Eli-Dolney/AtlasBoard), choose **Code → Download ZIP**, unzip it, then use the Mac launcher below. Do not double-click the top-level `index.html`; it is a source file, not the finished app.
 
 ```bash
 git clone https://github.com/Eli-Dolney/AtlasBoard.git
@@ -148,7 +165,7 @@ npm run build
 npm run preview
 ```
 
-GitHub Pages deploys automatically on push to `main` (see [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)).
+GitHub Pages deploys automatically on push to `main` or `master` (see [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)).
 
 ## 🎯 Quick Start Guide
 

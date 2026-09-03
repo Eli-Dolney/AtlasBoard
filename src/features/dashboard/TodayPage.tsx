@@ -37,7 +37,7 @@ export default function TodayPage({ workspaceId, selectedAreas, onNavigate }: { 
     setTitle('')
   }
   return <div className="today-page">
-    <section className="today-hero"><div><p className="eyebrow">YOUR DAILY COCKPIT</p><h1>{now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h1><p className="today-subtitle">A calm view of what matters across your whole life.</p></div>{profile?.showXp!==false&&<div className="level-card"><b>Level {level}</b><span>{profile?.lifetimeXp??0} XP</span><div className="xp-track"><i style={{width:`${Math.min(100,(((profile?.lifetimeXp??0)-floor)/(ceiling-floor))*100)}%`}}/></div></div>}</section>
+    <section className="today-hero"><div><p className="eyebrow">YOUR FAMILY HUB</p><h1>{now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h1><p className="today-subtitle">One calm place for the plans, tasks, and little things that keep home moving.</p><p className="trial-reassurance"><span>✓</span> Safe to try — nothing here changes your existing calendar</p></div>{profile?.showXp!==false&&<div className="level-card"><b>Level {level}</b><span>{profile?.lifetimeXp??0} XP</span><div className="xp-track"><i style={{width:`${Math.min(100,(((profile?.lifetimeXp??0)-floor)/(ceiling-floor))*100)}%`}}/></div></div>}</section>
     <section className="quick-capture card">
       <div className="capture-kinds" aria-label="Capture type">{(['task','event','note'] as const).map(k=><button type="button" key={k} className={kind===k?'active':''} aria-pressed={kind===k} onClick={()=>setKind(k)}>{k}</button>)}</div>
       <div className="quick-capture-fields">
