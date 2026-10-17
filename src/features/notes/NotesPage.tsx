@@ -1,6 +1,7 @@
 import { deleteLinkedItem } from '../../lib/planner'
 import { useState, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { downloadText, markdownDocument, safeFilename } from '../../lib/markdown'
 import { db, type Note } from '../../lib/db'
 import { RichTextEditor } from '../../components/RichTextEditor'
 import { useAreaSelection, useAreaPredicate } from '../../lib/areaSelection'
@@ -186,6 +187,19 @@ export default function NotesPage({ workspaceId }: NotesPageProps) {
                     />
                   ))}
                 </div>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  title="Download as Markdown"
+                  onClick={() =>
+                    downloadText(
+                      `${safeFilename(selectedNote.title)}.md`,
+                      markdownDocument({ title: selectedNote.title, created: selectedNote.createdAt, updated: selectedNote.updatedAt, tags: selectedNote.tags }, selectedNote.content),
+                      'text/markdown;charset=utf-8'
+                    )
+                  }
+                >
+                  ⬇ .md
+                </button>
                 <button
                   className="btn btn-ghost btn-sm"
                   onClick={() => deleteNote(selectedNote.id)}

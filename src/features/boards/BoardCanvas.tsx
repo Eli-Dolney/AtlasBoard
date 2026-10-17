@@ -230,10 +230,17 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
   const [title, setTitle] = useState('Untitled Board')
   const [focusRootId, setFocusRootId] = useState<string | null>(null)
   const [showSearch, setShowSearch] = useState(false)
-  const [showWelcome, setShowWelcome] = useState(() => {
-    // Show welcome screen if never shown before
-    return !localStorage.getItem('atlas-welcome-shown')
-  })
+  const [showWelcome, setShowWelcome] = useState(() => !localStorage.getItem('atlas-welcome-shown'))
+  // The welcome screen is for first visits. Someone who already has several
+  // maps (or restored a copy) skips it unless Settings asked to show it again.
+  const boardCount = useLiveQuery(() => db.boards.where('workspaceId').equals(workspaceId).count(), [workspaceId])
+  useEffect(() => {
+    if (!showWelcome || boardCount === undefined) return
+    if (boardCount > 1 && !localStorage.getItem('atlas-welcome-force')) {
+      localStorage.setItem('atlas-welcome-shown', 'true')
+      setShowWelcome(false)
+    }
+  }, [boardCount, showWelcome])
 
   // simple undo/redo history
   type Snapshot = { nodes: Node[]; edges: Edge[] }
@@ -2894,6 +2901,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
         <WelcomeScreen
           onSelectTemplate={(templateId) => {
             localStorage.setItem('atlas-welcome-shown', 'true')
+            localStorage.removeItem('atlas-welcome-force')
             setShowWelcome(false)
             // Map welcome screen template IDs to our template system
             const templateMap: Record<string, string> = {
@@ -2915,6 +2923,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
           }}
           onDismiss={() => {
             localStorage.setItem('atlas-welcome-shown', 'true')
+            localStorage.removeItem('atlas-welcome-force')
             setShowWelcome(false)
           }}
         />

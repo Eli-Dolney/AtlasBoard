@@ -79,10 +79,11 @@
     "pg": "^8.23.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
+    "tsx": "^4.23.13",
+    "turndown": "^7.2.4",
     "y-indexeddb": "^9.0.12",
     "yjs": "^13.6.32",
-    "zod": "^4.6.5",
-    "tsx": "^4.23.13"
+    "zod": "^4.6.5"
   },
   "build": {
     "appId": "com.elidolney.atlashome",
@@ -130,6 +131,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.1.9",
     "@types/react-dom": "^19.1.7",
+    "@types/turndown": "^5.0.6",
     "@vitejs/plugin-react": "^4.7.0",
     "autoprefixer": "^10.4.21",
     "cross-env": "^10.1.0",

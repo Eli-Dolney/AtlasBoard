@@ -5,6 +5,7 @@ import { RichTextEditor } from '../../components/RichTextEditor'
 import { useAreaSelection, useAreaPredicate } from '../../lib/areaSelection'
 import RelatedMindMaps from '../../components/RelatedMindMaps'
 import { useAtlasItemSelection } from '../../lib/itemSelection'
+import { downloadText, markdownDocument, safeFilename } from '../../lib/markdown'
 
 interface DocsPageProps {
   workspaceId: string
@@ -274,6 +275,19 @@ export default function DocsPage({ workspaceId }: DocsPageProps) {
                 placeholder="Untitled"
               />
               <div className="docs-editor-actions">
+                <button
+                  className="btn btn-ghost btn-icon"
+                  onClick={() =>
+                    downloadText(
+                      `${safeFilename(selectedDoc.title)}.md`,
+                      markdownDocument({ title: selectedDoc.title, created: selectedDoc.createdAt, updated: selectedDoc.updatedAt }, selectedDoc.content),
+                      'text/markdown;charset=utf-8'
+                    )
+                  }
+                  title="Download as Markdown"
+                >
+                  ⬇
+                </button>
                 <button
                   className={`btn btn-ghost btn-icon ${selectedDoc.isFavorite ? 'active' : ''}`}
                   onClick={() => toggleFavorite(selectedDoc)}

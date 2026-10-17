@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { db, type TableColumn, type TableMeta, type TableRow } from '../../lib/db'
 import { onCreateTable } from '../../lib/events'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { tableToCsv } from '../../lib/csv'
+import { downloadText, safeFilename } from '../../lib/markdown'
 
 // Column type icons
 const columnTypeIcons: Record<string, string> = {
@@ -227,6 +229,13 @@ export default function TablesView({ workspaceId }: { workspaceId: string }) {
             onClick={addRow}
           >
             + Row
+          </button>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => columns && rows && downloadText(`${safeFilename(activeTable.name)}.csv`, tableToCsv(columns, rows), 'text/csv;charset=utf-8')}
+            title="Download as CSV"
+          >
+            ⬇ CSV
           </button>
           <button
             className="btn btn-ghost btn-sm"

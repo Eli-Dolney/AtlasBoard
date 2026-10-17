@@ -1,4 +1,8 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import { formatBytes, getStorageStatus, requestPersistentStorage, type StorageStatus } from '../lib/storage'
+import { buildMarkdownArchive } from '../lib/exportAll'
+import { downloadBlob } from '../lib/markdown'
+import { chooseDesktopBackupFolder, getDesktopBackupInfo, isDesktopApp, revealDesktopBackupFolder, runDesktopBackup, type DesktopBackupInfo } from '../lib/desktopBackup'
 import { db } from '../lib/db'
 import { applyTheme, getStoredTheme, type ThemePreference } from '../lib/theme'
 import { createSafetyBackup, getSafetyBackupMeta, restoreLatestSafetyBackup, importWorkspaceBackup } from '../lib/safetyBackup'
@@ -19,8 +23,67 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const areas = useLiveQuery(() => db.areas.orderBy('sort').toArray(), [], [])
   const player = useLiveQuery(() => db.playerProfiles.toCollection().first(), [], undefined)
+  const [storage, setStorage] = useState<StorageStatus | null>(null)
+  const [desktop, setDesktop] = useState<DesktopBackupInfo | null>(null)
+  const [busy, setBusy] = useState<'markdown' | 'desktop' | 'protect' | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!isOpen) return
+    let cancelled = false
+    void getStorageStatus().then(status => !cancelled && setStorage(status))
+    if (isDesktopApp()) void getDesktopBackupInfo().then(info => !cancelled && setDesktop(info))
+    return () => {
+      cancelled = true
+    }
+  }, [isOpen])
 
   if (!isOpen) return null
+
+  const handleProtectStorage = async () => {
+    setBusy('protect')
+    try {
+      await requestPersistentStorage()
+      setStorage(await getStorageStatus())
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const handleMarkdownExport = async () => {
+    setBusy('markdown')
+    setNotice(null)
+    try {
+      const { blob, summary, files } = await buildMarkdownArchive('default-ws')
+      downloadBlob(`atlas-export-${new Date().toISOString().slice(0, 10)}.zip`, blob)
+      const parts = Object.entries(summary).map(([key, value]) => `${value} ${key}`)
+      setNotice(`Bundled ${files} files: ${parts.join(', ') || 'nothing to export yet'}.`)
+    } catch (error) {
+      console.error('Markdown export failed:', error)
+      setNotice('The Markdown export failed. See the console for details.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const handleDesktopBackupNow = async () => {
+    setBusy('desktop')
+    setNotice(null)
+    try {
+      await runDesktopBackup()
+      setDesktop(await getDesktopBackupInfo())
+    } catch (error) {
+      console.error('Desktop backup failed:', error)
+      setNotice(error instanceof Error ? error.message : 'The backup could not be written.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const handleChooseBackupFolder = async () => {
+    const info = await chooseDesktopBackupFolder()
+    if (info) setDesktop(info)
+  }
 
   const handleExport = async () => {
     try {
@@ -130,6 +193,8 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
   const handleShowWelcome = () => {
     localStorage.removeItem('atlas-welcome-shown')
+    // Skip the "already has maps" check once, since this was asked for.
+    localStorage.setItem('atlas-welcome-force', 'true')
     window.location.reload()
   }
 
@@ -223,6 +288,42 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 {backupMeta && <div className="backup-status"><span><b>Rescue copy ready</b><small>{new Date(backupMeta.createdAt).toLocaleString()}</small></span><button className="btn btn-ghost btn-sm" disabled={isImporting} onClick={handleRestoreSafetyBackup}>Undo with rescue copy</button></div>}
               </div>
 
+              {/* Plain-text export */}
+              <div>
+                <h3 className="font-medium mb-2" style={{ color: 'var(--text-primary)' }}>
+                  Take your writing anywhere
+                </h3>
+                <p className="text-sm mb-3" style={{ color: 'var(--text-tertiary)' }}>
+                  Documents, notes, journals, ideas, projects, task lists, and mind-map outlines as Markdown, plus tables as CSV. Opens in Obsidian, Notion, or any text editor. Restoring Atlas still uses the JSON copy above.
+                </p>
+                <button onClick={handleMarkdownExport} disabled={busy !== null} className="btn btn-secondary w-full">
+                  {busy === 'markdown' ? 'Bundling files…' : '📝 Export as Markdown & CSV (.zip)'}
+                </button>
+                {notice && <p className="text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>{notice}</p>}
+              </div>
+
+              {isDesktopApp() && (
+                <div className="rounded-lg p-4" style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-light)' }}>
+                  <h3 className="font-medium mb-1" style={{ color: 'var(--text-primary)' }}>Automatic backups</h3>
+                  <p className="text-sm mb-2" style={{ color: 'var(--text-tertiary)' }}>
+                    The desktop app saves a complete copy to a folder on this Mac twice a day and keeps the newest 14.
+                  </p>
+                  <div className="backup-status">
+                    <span>
+                      <b>{desktop?.latest ? `Last backup ${new Date(desktop.latest.createdAt).toLocaleString()}` : 'No backup written yet'}</b>
+                      <small>{desktop ? `${desktop.count} kept in ${desktop.folder}` : 'Checking…'}</small>
+                    </span>
+                    <button className="btn btn-primary btn-sm" disabled={busy !== null} onClick={handleDesktopBackupNow}>
+                      {busy === 'desktop' ? 'Saving…' : 'Back up now'}
+                    </button>
+                  </div>
+                  <div className="flex gap-2 mt-2">
+                    <button className="btn btn-ghost btn-sm" onClick={() => void revealDesktopBackupFolder()}>Show folder</button>
+                    <button className="btn btn-ghost btn-sm" onClick={handleChooseBackupFolder}>Change folder…</button>
+                  </div>
+                </div>
+              )}
+
               <div className="sharing-note"><span>👥</span><div><b>Testing together</b><p>Sending a copy lets someone try the same setup safely. Changes do not sync live between devices yet, so each person keeps their own copy.</p></div></div>
 
               {/* Show Welcome Screen */}
@@ -278,6 +379,28 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                     <p className="text-sm" style={{ color: 'var(--text-tertiary)' }}>
                       Your data is saved in this browser. Nothing is sent to a server, and Atlas does not connect to or change your existing calendar.
                     </p>
+                    {storage && (
+                      <div className="backup-status">
+                        <span>
+                          <b>
+                            {storage.persisted === true
+                              ? '✓ Protected from automatic browser cleanup'
+                              : storage.persisted === false
+                                ? 'Not yet protected from browser cleanup'
+                                : 'Protection status unavailable in this browser'}
+                          </b>
+                          <small>
+                            {storage.usage !== undefined ? `Using ${formatBytes(storage.usage)}${storage.quota ? ` of ${formatBytes(storage.quota)}` : ''}. ` : ''}
+                            {storage.persisted === false ? 'Installing Atlas as an app, or using it a few more times, helps the browser grant protection.' : ''}
+                          </small>
+                        </span>
+                        {storage.persisted === false && (
+                          <button className="btn btn-secondary btn-sm" disabled={busy !== null} onClick={handleProtectStorage}>
+                            {busy === 'protect' ? 'Asking…' : 'Protect'}
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

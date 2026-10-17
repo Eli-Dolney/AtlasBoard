@@ -75,4 +75,10 @@ export async function importWorkspaceBackup(blob: Blob) {
     await db.focusTimers.toCollection().modify(t => { t.deadline = undefined })
   })
   for (const workspace of await db.workspaces.toArray()) await ensurePlanner(workspace.id)
+  // A restored copy belongs to someone who already knows Atlas.
+  try {
+    localStorage.setItem('atlas-welcome-shown', 'true')
+  } catch {
+    /* storage may be unavailable */
+  }
 }

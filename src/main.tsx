@@ -5,6 +5,8 @@ import App from './features/shared/WorkspaceApp'
 import { startLocalReminders } from './lib/reminders'
 import { ensureStarterData } from './lib/seed'
 import { initTheme } from './lib/theme'
+import { requestPersistentStorage } from './lib/storage'
+import { startDesktopBackups } from './lib/desktopBackup'
 
 initTheme()
 
@@ -14,6 +16,10 @@ void ensureStarterData().then(() => {
       <App />
     </StrictMode>
   )
+  // Ask the browser not to evict local data, then start desktop backups when
+  // running inside the Electron app (no-op in a browser tab).
+  void requestPersistentStorage()
+  startDesktopBackups()
 })
 
 if ('Notification' in window) {
