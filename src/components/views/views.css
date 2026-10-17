@@ -28,7 +28,7 @@
 .view-group-header small { color: var(--text-tertiary); font-weight: 400; }
 .table-group-row td { background: var(--bg-secondary); font-size: 12px; font-weight: 600; color: var(--text-secondary); }
 @media (max-width: 760px) {
-  .view-panel { min-width: 0; width: 90vw; }
+  .view-panel { position: fixed; inset: auto 12px 12px 12px; top: auto; width: auto; min-width: 0; max-width: none; max-height: 70vh; overflow-y: auto; z-index: 70; }
 }
 .table-view-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border-light); }
 .table-view-bar .saved-views { margin-bottom: 0; }

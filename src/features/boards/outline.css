@@ -29,6 +29,6 @@
 .outline-paste textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 .outline-message { font-size: 11px; color: var(--text-secondary); }
 @media (max-width: 760px) {
-  .outline-panel { left: 8px; right: 8px; width: auto; top: 120px; }
+  .outline-panel { left: 8px; right: 8px; width: auto; top: auto; bottom: 64px; max-height: 58vh; }
 }
 .toolbar-btn.is-active { background: var(--bg-hover); font-weight: 600; }

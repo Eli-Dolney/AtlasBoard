@@ -1092,5 +1092,26 @@ summary {
 .board-inspector .text-slate-500,.board-inspector .text-slate-600 { color:var(--text-secondary); }
 .board-inspector button.bg-slate-200 { background:var(--bg-active); color:var(--text-primary); }
 @media(max-width:1200px) { .mindmaps-page .leftbar { top:130px; } }
-@media(max-width:760px) { .mindmaps-page .topbar { flex-wrap:nowrap; overflow-x:auto; } .mindmaps-page .leftbar { top:80px; } .board-inspector { width:min(260px,72vw); } }
+/* Phone widths: the canvas chrome becomes a two-row top bar, a bottom tool strip, and bottom sheets. */
+@media(max-width:760px) {
+  .mindmaps-page .topbar { left:8px; right:8px; top:8px; flex-wrap:wrap; gap:6px; padding:8px; }
+  .mindmaps-page .topbar .brand { display:none; }
+  .mindmaps-page .topbar .title-input { text-align:left; }
+  .mindmaps-page .toolbar-group { flex:0 0 100%; flex-wrap:nowrap; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; padding-bottom:2px; }
+  .mindmaps-page .toolbar-group::-webkit-scrollbar { display:none; }
+  .mindmaps-page .toolbar-group .toolbar-btn { flex-shrink:0; white-space:nowrap; }
+  .mindmaps-page .leftbar { top:auto; bottom:8px; left:8px; right:8px; flex-direction:row; max-width:none; overflow-x:auto; scrollbar-width:none; padding:6px; }
+  .mindmaps-page .leftbar::-webkit-scrollbar { display:none; }
+  .mindmaps-page .leftbar .leftbar-btn { flex-shrink:0; }
+  .mindmaps-page .leftbar .toolbar-sep { flex-shrink:0; align-self:center; margin:0 2px; }
+  .board-inspector { top:auto; bottom:64px; left:8px; right:8px; width:auto; transform:none; max-height:45vh; }
+  .board-menu { left:8px !important; right:8px; min-width:0; max-height:min(60vh, calc(100vh - 140px)); overflow-y:auto; }
+  .stage-board { margin:0 -16px; padding:0 16px 12px; gap:10px; scroll-snap-type:x mandatory; scroll-padding-left:16px; }
+  .stage-column { width:min(270px, 84vw); scroll-snap-align:start; }
+  .table-toolbar { flex-wrap:wrap; gap:8px; padding:10px 12px; }
+  .table-tabs { flex:1 1 100%; overflow-x:auto; scrollbar-width:none; }
+  .table-tabs::-webkit-scrollbar { display:none; }
+  .table-tabs .table-tab { white-space:nowrap; flex-shrink:0; }
+  .table-view-bar { padding:8px; }
+}
 @media(min-width:761px) { .mindmaps-page .leftbar { top:120px; max-height:calc(100% - 140px); overflow-y:auto; } }
