@@ -48,6 +48,7 @@ export type Task = {
   checklist?: ChecklistItem[]
   archived?: boolean
   archivedAt?: number
+  completedAt?: number
   // Recurring tasks: completing one creates the next copy and links them.
   nextOccurrenceId?: string
   recurrenceSourceId?: string
@@ -205,6 +206,10 @@ export type JournalEntry = { id: string; workspaceId: string; journalId: string;
 export type DailyPlan = { id: string; workspaceId: string; date: string; taskIds: string[]; updatedAt: number }
 export type TaskStage = { id: string; listId: string; title: string; status: NonNullable<Task['status']>; sort: number }
 
+// One record per week: next week's intention and priorities, and the id of
+// the journal entry that reviewed it.
+export type WeeklyPlan = { id: string; workspaceId: string; weekStart: string; taskIds: string[]; intention: string; reviewEntryId?: string; updatedAt: number }
+
 // Saved filter/sort/group configurations for tasks ('tasks') or a table ('table:<id>').
 export type ViewFilterRule = { id: string; field: string; op: string; value?: string }
 export type ViewSortRule = { field: string; direction: 'asc' | 'desc' }
@@ -222,6 +227,7 @@ export class AtlasDB extends Dexie {
   attachments!: Table<Attachment, string>
   taskLabels!: Table<TaskLabel, string>
   views!: Table<SavedView, string>
+  weeklyPlans!: Table<WeeklyPlan, string>
   projects!: Table<Project, string>
   ideas!: Table<Idea, string>
   journals!: Table<Journal, string>
@@ -361,7 +367,11 @@ export class AtlasDB extends Dexie {
     })
     this.attachments = this.table('attachments')
     this.taskLabels = this.table('taskLabels')
+    this.version(14).stores({
+      weeklyPlans: 'id, &[workspaceId+weekStart], workspaceId, weekStart',
+    })
     this.views = this.table('views')
+    this.weeklyPlans = this.table('weeklyPlans')
     this.focusTimers = this.table('focusTimers')
     this.projects = this.table('projects')
     this.ideas = this.table('ideas')

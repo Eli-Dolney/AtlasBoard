@@ -110,7 +110,8 @@ export async function setTaskStatus(
     stages.find(s => s.id === stageId && s.status === status) ??
     stages.find(s => s.id === task.stageId && s.status === status) ??
     stages.find(s => s.status === status)
-  await db.tasks.update(taskId, { status, stageId: stage?.id })
+  const completedAt = status === 'done' ? (task.status === 'done' ? task.completedAt ?? Date.now() : Date.now()) : undefined
+  await db.tasks.update(taskId, { status, stageId: stage?.id, completedAt })
   if (status === 'done' && task.status !== 'done') await rollOverRecurringTask(taskId)
 }
 
@@ -176,6 +177,7 @@ export async function rollOverRecurringTask(taskId: string, completedAt = Date.n
       recurrenceSourceId: task.id,
       archived: false,
       archivedAt: undefined,
+      completedAt: undefined,
       nodeId: null,
       nodeBoardId: null,
       sort: task.sort + 0.001,

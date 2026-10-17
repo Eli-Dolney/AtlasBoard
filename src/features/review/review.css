@@ -1,0 +1,30 @@
+.review-week-nav { display: flex; align-items: center; gap: 8px; }
+.review-week-nav strong { font-size: 14px; }
+.review-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.review-card .muted { font-size: 12px; color: var(--text-secondary); margin-bottom: 10px; }
+.review-card h3 { margin: 14px 0 6px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-tertiary); }
+.review-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.review-stats div { display: grid; padding: 10px 12px; border-radius: 10px; background: var(--bg-secondary); }
+.review-stats strong { font-size: 22px; line-height: 1.1; }
+.review-stats span { font-size: 11px; color: var(--text-secondary); }
+.review-task { gap: 10px; }
+.review-task-title { flex: 1; min-width: 0; text-align: left; font-size: 13px; }
+.review-task-title span { display: block; font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
+.review-task-actions { display: flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end; }
+.review-done { gap: 10px; }
+.review-check { color: var(--color-success); font-weight: 700; }
+.review-next .field-label { display: grid; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+.review-next textarea { resize: vertical; }
+.review-priorities li { display: flex; align-items: center; gap: 10px; }
+.review-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
+.review-day { padding: 6px; border-radius: 8px; background: var(--bg-secondary); min-height: 70px; display: grid; align-content: start; gap: 4px; }
+.review-day.is-today { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
+.review-day h4 { font-size: 10px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.04em; }
+.review-chip { border: 0; background: var(--bg-primary); border-radius: 6px; padding: 3px 5px; font-size: 10px; text-align: left; color: var(--text-primary); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-chip.is-event { background: color-mix(in srgb, var(--brand-primary) 14%, var(--bg-primary)); }
+.review-day-empty { font-size: 10px; color: var(--text-tertiary); }
+.review-journal { align-self: start; }
+@media (max-width: 1000px) {
+  .review-layout { grid-template-columns: 1fr; }
+  .review-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

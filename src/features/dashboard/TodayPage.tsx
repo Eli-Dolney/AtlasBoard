@@ -93,6 +93,9 @@ export default function TodayPage({
         title="A little intention. A little progress."
         description="Your plans, people, and possibilities. One day at a time."
       >
+        <button className="btn btn-ghost" onClick={() => onNavigate('review')}>
+          ◴ Weekly review
+        </button>
         <button className="btn btn-secondary" onClick={() => onNavigate('journal')}>
           ☾ Nightly review
         </button>

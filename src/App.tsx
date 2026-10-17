@@ -16,6 +16,7 @@ import { createMindMapForTemplate } from './lib/mindmapCreation'
 const ProjectsPage = lazy(() => import('./features/planner/ProjectsPage'))
 const InboxPage = lazy(() => import('./features/planner/InboxPage'))
 const JournalPage = lazy(() => import('./features/planner/JournalPage'))
+const WeeklyReviewPage = lazy(() => import('./features/review/WeeklyReviewPage'))
 const Categories = lazy(() => import('./features/planner/PlannerShared').then(m => ({default: m.Categories})))
 const FocusRuntime = lazy(() => import('./features/focus/FocusClock').then(m => ({default:m.FocusRuntime})))
 const MindMapsPage = lazy(() => import('./features/boards/MindMapsPage'))
@@ -39,7 +40,7 @@ const SettingsModal = lazy(() => import('./components/SettingsModal').then(modul
 const PomodoroTimer = lazy(() => import('./components/PomodoroTimer').then(module => ({default:module.PomodoroTimer})))
 const RewardToast = lazy(() => import('./components/RewardToast'))
 
-type Route = 'projects' | 'inbox' | 'journal' | 'categories' | 'dashboard' | 'overview' | 'mind' | 'tables' | 'tasks' | 'graph' | 'templates' | 'notes' | 'calendar' | 'focus' | 'habits' | 'goals' | 'gantt' | 'gallery' | 'docs'
+type Route = 'projects' | 'inbox' | 'journal' | 'review' | 'categories' | 'dashboard' | 'overview' | 'mind' | 'tables' | 'tasks' | 'graph' | 'templates' | 'notes' | 'calendar' | 'focus' | 'habits' | 'goals' | 'gantt' | 'gallery' | 'docs'
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -55,6 +56,7 @@ const navSections = [
     { id: 'tasks', label: 'Tasks', icon: '✓' },
     { id: 'calendar', label: 'Calendar', icon: '▦' },
     { id: 'journal', label: 'Journal', icon: '☾' },
+    { id: 'review', label: 'Weekly review', icon: '◴' },
     { id: 'focus', label: 'Focus', icon: '◷' },
     { id: 'mind', label: 'Boards', icon: '⌘' },
   ]},
@@ -99,7 +101,7 @@ function App() {
   }, [])
   const [route, setRoute] = useState<Route>(() => {
     const hash = (window.location.hash || '').replace(/^#\/?/, '')
-    for (const name of ['inbox', 'projects', 'journal', 'categories'] as const) if (hash.startsWith(name)) return name
+    for (const name of ['inbox', 'projects', 'journal', 'review', 'categories'] as const) if (hash.startsWith(name)) return name
     if (hash.startsWith('tables')) return 'tables'
     if (hash.startsWith('tasks')) return 'tasks'
     if (hash.startsWith('graph')) return 'graph'
@@ -128,6 +130,7 @@ function App() {
       if (hash.startsWith('inbox')) setRoute('inbox')
       else if (hash.startsWith('projects')) setRoute('projects')
       else if (hash.startsWith('journal')) setRoute('journal')
+      else if (hash.startsWith('review')) setRoute('review')
       else if (hash.startsWith('categories')) setRoute('categories')
       else if (hash.startsWith('tables')) setRoute('tables')
       else if (hash.startsWith('tasks')) setRoute('tasks')
@@ -206,6 +209,7 @@ function App() {
     { id: 'nav-inbox', label: 'Capture an idea', run: () => navigate('inbox') },
     { id: 'nav-projects', label: 'Go to Projects', run: () => navigate('projects') },
     { id: 'nav-journal', label: 'Open your Journal', run: () => navigate('journal') },
+    { id: 'nav-review', label: 'Start the Weekly review', run: () => navigate('review') },
     { id: 'nav-dashboard', label: 'Go to Today', hint: 'G D', run: () => navigate('dashboard') },
     { id: 'nav-overview', label: 'Go to Overview', run: () => navigate('overview') },
     { id: 'nav-mind', label: 'Go to Mind Map', hint: 'G M', run: () => navigate('mind') },
@@ -234,6 +238,7 @@ function App() {
       case 'projects': return 'Projects'
       case 'inbox': return 'Inbox & Ideas'
       case 'journal': return 'Journal'
+      case 'review': return 'Weekly review'
       case 'categories': return 'Categories'
       case 'dashboard':
         return 'Today'
@@ -407,6 +412,7 @@ function App() {
           {route === 'inbox' && <InboxPage workspaceId={workspaceId}/>}
           {route === 'projects' && <ProjectsPage workspaceId={workspaceId}/>}
           {route === 'journal' && <JournalPage workspaceId={workspaceId}/>}
+          {route === 'review' && <WeeklyReviewPage workspaceId={workspaceId} selectedAreas={selectedAreas}/>}
           {route === 'categories' && <Categories workspaceId={workspaceId}/>}
           {route === 'dashboard' && (
             <TodayPage workspaceId={workspaceId} selectedAreas={selectedAreas} onNavigate={r => navigate(r as Route)} />
