@@ -7,7 +7,8 @@ import type { AtlasDB } from '../db'
 // deterministically, so two devices never race to create the same table),
 // and each row inside it is a Y.Map of fields: last write wins per field.
 // Local Dexie writes flow in through a DBCore middleware; changes from other
-// devices (Y updates) are written back into Dexie with an echo guard.
+// devices (Y updates) are written back into Dexie, and the middleware skips
+// exactly those write-backs so a local edit made at the same moment still counts.
 
 export const LOCAL_ORIGIN = 'atlas-local'
 export const REMOTE_ORIGIN = 'atlas-remote'
@@ -56,8 +57,12 @@ export type Mirror = {
 export function createMirror(db: AtlasDB, options: MirrorOptions = {}): Mirror {
   const doc = new Y.Doc({ gc: true })
   let active = false
-  let applyingRemote = false
   let pending: Promise<void> = Promise.resolve()
+  // Rows currently being written back from the doc: `${table}/${id}` -> the
+  // JSON the middleware will see (or DELETED). Only an exact match is an echo.
+  const echoes = new Map<string, string>()
+  const echoKey = (table: string, id: string) => `${table}/${id}`
+  const DELETED = '\u0000deleted'
   let persistence: { whenSynced: Promise<unknown>; destroy: () => Promise<void>; clearData: () => Promise<void> } | null = null
   const syncedTables = () => db.tables.map(t => t.name).filter(name => !EXCLUDED_TABLES.has(name))
 
@@ -82,19 +87,30 @@ export function createMirror(db: AtlasDB, options: MirrorOptions = {}): Mirror {
   }
 
   const onMutate = (table: string, req: DBCoreMutateRequest) => {
-    if (!active || applyingRemote || EXCLUDED_TABLES.has(table)) return
+    if (!active || EXCLUDED_TABLES.has(table)) return
+    const changed: string[] = []
     doc.transact(() => {
       if (req.type === 'add' || req.type === 'put') {
-        for (const value of req.values) if (value && typeof value === 'object' && 'id' in value) writeRow(table, value as Plain)
-        options.onLocalMutation?.(table, req.values.map(v => String((v as Plain).id)))
+        for (const value of req.values) {
+          if (!value || typeof value !== 'object' || !('id' in value)) continue
+          const row = value as Plain
+          const id = String(row.id)
+          if (echoes.get(echoKey(table, id)) === JSON.stringify(stripRow(table, row))) continue
+          writeRow(table, row)
+          changed.push(id)
+        }
       } else if (req.type === 'delete') {
         const rows = tableMap(doc, table)
-        for (const key of req.keys) rows.delete(String(key))
+        for (const key of req.keys) {
+          const id = String(key)
+          if (echoes.get(echoKey(table, id)) !== DELETED) rows.delete(id)
+        }
       } else if (req.type === 'deleteRange') {
         const rows = tableMap(doc, table)
         for (const key of Array.from(rows.keys())) rows.delete(key)
       }
     }, LOCAL_ORIGIN)
+    if (changed.length) options.onLocalMutation?.(table, changed)
   }
 
   const middleware: Middleware<DBCore> = {
@@ -123,34 +139,37 @@ export function createMirror(db: AtlasDB, options: MirrorOptions = {}): Mirror {
 
   // ----- Y -> Dexie -----
   const applyRemote = async (table: string, puts: Set<string>, deletes: Set<string>) => {
-    applyingRemote = true
-    try {
-      const dexieTable = db.table(table)
-      const rows = tableMap(doc, table)
-      for (const id of puts) {
-        const fields = rows.get(id)
-        if (!fields) continue
-        const row = fields.toJSON() as Plain
-        if (table === 'attachments') {
-          const existing = (await dexieTable.get(id)) as Plain | undefined
-          if (existing?.blob) row.blob = existing.blob
-          else continue // the file arrives separately; the sync engine fills it in
-        }
-        try {
-          await dexieTable.put(row)
-        } catch (error) {
-          console.warn(`Sync could not apply ${table}/${id}:`, error)
-        }
+    const dexieTable = db.table(table)
+    const rows = tableMap(doc, table)
+    for (const id of puts) {
+      const fields = rows.get(id)
+      if (!fields) continue
+      const row = fields.toJSON() as Plain
+      if (table === 'attachments') {
+        const existing = (await dexieTable.get(id)) as Plain | undefined
+        if (existing?.blob) row.blob = existing.blob
+        else continue // the file arrives separately; the sync engine fills it in
       }
-      if (deletes.size) {
-        try {
-          await dexieTable.bulkDelete(Array.from(deletes))
-        } catch (error) {
-          console.warn(`Sync could not delete from ${table}:`, error)
-        }
+      const key = echoKey(table, id)
+      echoes.set(key, JSON.stringify(stripRow(table, row)))
+      try {
+        await dexieTable.put(row)
+      } catch (error) {
+        console.warn(`Sync could not apply ${table}/${id}:`, error)
+      } finally {
+        echoes.delete(key)
       }
-    } finally {
-      applyingRemote = false
+    }
+    if (deletes.size) {
+      const ids = Array.from(deletes)
+      for (const id of ids) echoes.set(echoKey(table, id), DELETED)
+      try {
+        await dexieTable.bulkDelete(ids)
+      } catch (error) {
+        console.warn(`Sync could not delete from ${table}:`, error)
+      } finally {
+        for (const id of ids) echoes.delete(echoKey(table, id))
+      }
     }
   }
 

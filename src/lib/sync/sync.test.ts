@@ -62,6 +62,25 @@ describe('Dexie ⇄ Yjs mirror', () => {
     expect(await a.db.tasks.get('t1')).toBeUndefined()
   })
 
+  it('keeps a local write made while a remote row is being written back', async () => {
+    const a = await openDb()
+    const b = await openDb()
+    cleanup.push(a, b)
+    await a.db.tasks.add({ id: 't1', listId: 'l1', title: 'From A', sort: 0 })
+    // Slow B's write-back down so a local add lands while it is still in flight.
+    const put = b.db.tasks.put.bind(b.db.tasks)
+    vi.spyOn(b.db.tasks, 'put').mockImplementation((async (row: Parameters<typeof put>[0]) => {
+      await new Promise(resolve => setTimeout(resolve, 30))
+      return put(row)
+    }) as typeof b.db.tasks.put)
+    Y.applyUpdate(b.mirror.doc, Y.encodeStateAsUpdate(a.mirror.doc), REMOTE_ORIGIN)
+    await new Promise(resolve => setTimeout(resolve, 5))
+    await b.db.tasks.add({ id: 't2', listId: 'l1', title: 'Typed on B meanwhile', sort: 1 })
+    await b.mirror.flush()
+    expect((await b.db.tasks.get('t1'))?.title).toBe('From A')
+    expect(tableMap(b.mirror.doc, 'tasks').get('t2')?.get('title')).toBe('Typed on B meanwhile')
+  })
+
   it('reconciles rows written before the mirror was active, both directions', async () => {
     const db = new AtlasDB(`sync-test-pre-${Date.now()}`)
     const mirror = createMirror(db)

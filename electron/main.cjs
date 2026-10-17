@@ -5,10 +5,11 @@ const path = require('node:path')
 app.setName('Atlas')
 
 // Earlier builds were named "Atlas Home"; keep using that profile folder so
-// nobody loses their local database when the app is renamed.
+// nobody loses their local database when the app is renamed. An explicit
+// --user-data-dir (used to run a second, isolated copy) is left alone.
 const legacyUserData = path.join(app.getPath('appData'), 'Atlas Home')
 const currentUserData = path.join(app.getPath('appData'), 'Atlas')
-if (require('node:fs').existsSync(legacyUserData) && !require('node:fs').existsSync(currentUserData)) app.setPath('userData', legacyUserData)
+if (!app.commandLine.hasSwitch('user-data-dir') && require('node:fs').existsSync(legacyUserData) && !require('node:fs').existsSync(currentUserData)) app.setPath('userData', legacyUserData)
 
 // ---------- Automatic backups ----------
 // The renderer exports the whole IndexedDB as JSON; this side writes it to a

@@ -43,6 +43,7 @@
     "test:server": "node --import tsx --test server/*.test.ts",
     "test:collaboration": "playwright test",
     "test:smoke": "playwright test -c playwright.smoke.config.ts",
+    "test:desktop": "cross-env ATLAS_DESKTOP_APP=release/mac-arm64/Atlas.app/Contents/MacOS/Atlas playwright test -c playwright.smoke.config.ts desktop-sync",
     "shared:start": "bash scripts/shared/start.command",
     "shared:stop": "bash scripts/shared/stop.command",
     "shared:backup": "bash scripts/shared/backup.command"

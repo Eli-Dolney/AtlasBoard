@@ -200,6 +200,22 @@ npm run preview
 
 GitHub Pages deploys automatically on push to `main` or `master` (see [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)).
 
+### Desktop app: build, sync, and backup check
+
+`npm run desktop:build` builds the app with `DESKTOP_APP=true` and packages it with electron-builder into `release/` (`Atlas-<version>-arm64.dmg`/`.zip` and the x64 pair; the unpacked app is `release/mac-arm64/Atlas.app`). Code signing is skipped when no Developer ID is installed, which only matters for distribution.
+
+`npm run test:desktop` then drives the packaged app with Playwright and records what the sync and backup features actually do (it is skipped by the ordinary `npm run test:smoke`, which has no packaged app). The spec is [`e2e/desktop-sync.spec.ts`](e2e/desktop-sync.spec.ts); it needs Chrome installed for the last step. What it does, in order:
+
+1. Launches `Atlas.app` as-is and checks the window and document title are "Atlas", Settings → About shows the `package.json` version, and `app.getPath('userData')` is the legacy `~/Library/Application Support/Atlas Home` folder when that exists and no `Atlas` folder does (otherwise `Atlas`).
+2. Starts two copies of the packaged app on throwaway profiles (`--user-data-dir=…`, which the main process now respects instead of redirecting to "Atlas Home"), each with `atlas-desktop-settings.json` pointing backups at a temp folder. Only the native folder dialog is replaced; both copies connect through Settings → **Choose a synced folder…** to the same temp folder.
+3. A task made on A appears on B (under `devices/<id>.ysnap` plus `<id>.json`), a task made on B appears on A, and A lists B as a peer.
+4. Both copies change the same task's title inside the 2.5 s push window. They converge on one of the two titles, no other row is lost, and a later edit on B wins on A (last writer wins per field).
+5. An image added to a doc on A (toolbar → Image from this device) lands as `attachments/<id>.png`, is stored on B with the same bytes, and renders in the doc on B.
+6. The scheduled backup (20 s after launch when the profile has none) writes `atlas-backup-YYYY-MM-DD-HHMM.json` to the configured folder; it is a Dexie export that contains the synced tasks. Settings shows "Last backup …" and **Back up now** works.
+7. A plain Chrome tab given the same folder (as a dropped directory handle, which the File System Access API can only read) imports both copies' rows. Writing from a browser needs the real permission prompt, so that half of the browser path is not automated.
+
+Result on 2026-10-17 (macOS, Electron 44, app 1.1.1): every step passed. Two defects turned up and were fixed along the way: the main process ignored an explicit `--user-data-dir` whenever the legacy profile folder existed, and the Dexie ⇄ Yjs mirror used one global "applying remote" flag, so a local write that landed while another device's row was being written back was silently dropped from the shared document until the next restart (now the mirror skips only the exact rows it is writing back; see the "keeps a local write made while a remote row is being written back" test). Harmless console noise seen on launch: `file:///api/setup` (the shared-projects probe) fails in the packaged app, and a doc preview logs `ERR_UNKNOWN_URL_SCHEME` for `atlas-attachment:` sources before the image node view swaps in the blob URL.
+
 ## 🎯 Quick Start Guide
 
 See [USAGE.md](USAGE.md) for comprehensive documentation.
