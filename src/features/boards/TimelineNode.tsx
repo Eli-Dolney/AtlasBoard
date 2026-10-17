@@ -4,7 +4,7 @@ import { Handle, Position, type NodeProps, useReactFlow } from '@reactflow/core'
 import { NodeToolbar } from '@reactflow/node-toolbar'
 import { db, type Task } from '../../lib/db'
 
-const WORKSPACE_ID = 'default-ws'
+import { getActiveWorkspaceId } from '../../lib/workspace'
 
 export default function TimelineNode({ id, data, selected }: NodeProps) {
   const { setNodes } = useReactFlow()
@@ -14,11 +14,11 @@ export default function TimelineNode({ id, data, selected }: NodeProps) {
   useEffect(() => {
     if (data?.events && Array.isArray(data.events) && data.events.length > 0) {
       const migrate = async () => {
-        let list = await db.lists.where('workspaceId').equals(WORKSPACE_ID).first()
+        let list = await db.lists.where('workspaceId').equals(getActiveWorkspaceId()).first()
         if (!list) {
           const listId = `l_${Date.now()}`
-          await db.lists.put({ id: listId, workspaceId: WORKSPACE_ID, title: 'General', sort: 0 })
-          list = { id: listId, workspaceId: WORKSPACE_ID, title: 'General', sort: 0 }
+          await db.lists.put({ id: listId, workspaceId: getActiveWorkspaceId(), title: 'General', sort: 0 })
+          list = { id: listId, workspaceId: getActiveWorkspaceId(), title: 'General', sort: 0 }
         }
 
         for (const e of data.events) {
@@ -57,11 +57,11 @@ export default function TimelineNode({ id, data, selected }: NodeProps) {
   }, [id])
 
   const addEvent = async () => {
-    let list = await db.lists.where('workspaceId').equals(WORKSPACE_ID).first()
+    let list = await db.lists.where('workspaceId').equals(getActiveWorkspaceId()).first()
     if (!list) {
       const listId = `l_${Date.now()}`
-      await db.lists.put({ id: listId, workspaceId: WORKSPACE_ID, title: 'General', sort: 0 })
-      list = { id: listId, workspaceId: WORKSPACE_ID, title: 'General', sort: 0 }
+      await db.lists.put({ id: listId, workspaceId: getActiveWorkspaceId(), title: 'General', sort: 0 })
+      list = { id: listId, workspaceId: getActiveWorkspaceId(), title: 'General', sort: 0 }
     }
 
     const newTask: Task = {

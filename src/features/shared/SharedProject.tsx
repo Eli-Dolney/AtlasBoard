@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { getActiveWorkspaceId } from '../../lib/workspace'
 import { api, ApiError, type Member, type Project, type SharedRecord, type User } from './api'
 import SharedBoard from './SharedBoard'
 import { TaskPlanner, CalendarPlanner } from './PlanningViews'
@@ -277,7 +278,7 @@ function CopyBoard({ project, onDone }: { project: Project; onDone: () => void }
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   useEffect(() => {
-    void db.boards.where('workspaceId').equals('default-ws').toArray().then(setBoards)
+    void db.boards.where('workspaceId').equals(getActiveWorkspaceId()).toArray().then(setBoards)
   }, [])
   const board = boards.find(b => b.id === selected)
   let preview: ReturnType<typeof prepareCopy> | undefined

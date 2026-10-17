@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { activeWorkspaceTasks } from '../../lib/tasks'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type HabitLog } from '../../lib/db'
 import { DashboardCard } from './DashboardCard'
@@ -22,7 +23,7 @@ export default function DashboardPage({ workspaceId, onNavigate }: DashboardPage
   )
   const boards=allBoards.filter(b=>isVisible(b.areaId))
 
-  const allTasks = useLiveQuery(() => db.tasks.filter(t => !t.archived).toArray(), [], [])
+  const allTasks = useLiveQuery(() => activeWorkspaceTasks(workspaceId), [workspaceId], [])
   const tasks=allTasks.filter(t=>isVisible(t.areaId))
 
   const tables = useLiveQuery(
@@ -31,10 +32,10 @@ export default function DashboardPage({ workspaceId, onNavigate }: DashboardPage
     []
   )
 
-  const allNotes = useLiveQuery(() => db.notes?.toArray() ?? Promise.resolve([]), [], [])
+  const allNotes = useLiveQuery(() => db.notes.where('workspaceId').equals(workspaceId).toArray(), [workspaceId], [])
   const notes=allNotes.filter(n=>isVisible(n.areaId))
   
-  const allDocs = useLiveQuery(() => db.docs?.toArray() ?? Promise.resolve([]), [], [])
+  const allDocs = useLiveQuery(() => db.docs.where('workspaceId').equals(workspaceId).toArray(), [workspaceId], [])
   const docs=allDocs.filter(d=>isVisible(d.areaId))
   
   // Productivity data
@@ -54,7 +55,7 @@ export default function DashboardPage({ workspaceId, onNavigate }: DashboardPage
   )
   const goals=allGoals.filter(g=>isVisible(g.areaId))
   
-  const focusSessions = useLiveQuery(() => db.focusSessions?.toArray() ?? Promise.resolve([]), [], [])
+  const focusSessions = useLiveQuery(() => db.focusSessions.where('workspaceId').equals(workspaceId).toArray(), [workspaceId], [])
   
   const today = new Date().toISOString().slice(0, 10)
   

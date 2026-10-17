@@ -15,6 +15,7 @@ import TableRow from '@tiptap/extension-table-row'
 import TableHeader from '@tiptap/extension-table-header'
 import TableCell from '@tiptap/extension-table-cell'
 import { useEffect } from 'react'
+import { useWorkspaceId } from '../lib/workspaceContext'
 import { Callout } from './editor/Callout'
 import { Toggle, ToggleContent, ToggleSummary } from './editor/Toggle'
 import { LocalImage, insertImageFiles, pickAndInsertImage } from './editor/LocalImage'
@@ -44,8 +45,10 @@ export function RichTextEditor({
   simple = false,
   className = '',
   autoFocus = false,
-  workspaceId = 'default-ws',
+  workspaceId: explicitWorkspaceId,
 }: RichTextEditorProps) {
+  const contextWorkspaceId = useWorkspaceId()
+  const workspaceId = explicitWorkspaceId ?? contextWorkspaceId
   const editor = useEditor({
     extensions: [
       StarterKit.configure({

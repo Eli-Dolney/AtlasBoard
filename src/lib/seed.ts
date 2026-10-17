@@ -16,8 +16,9 @@ function daysFromNow(days: number) {
 }
 
 export async function isWorkspaceEmpty(workspaceId: string): Promise<boolean> {
+  const listIds = await db.lists.where('workspaceId').equals(workspaceId).primaryKeys()
   const [taskCount, listCount, habitCount, goalCount, noteCount] = await Promise.all([
-    db.tasks.count(),
+    db.tasks.where('listId').anyOf(listIds).count(),
     db.lists.where('workspaceId').equals(workspaceId).count(),
     db.habits.where('workspaceId').equals(workspaceId).count(),
     db.goals.where('workspaceId').equals(workspaceId).count(),
@@ -36,13 +37,14 @@ export async function seedStarterWorkspace(
 
   const now = Date.now()
 
-  await db.workspaces.put({
-    id: workspaceId,
-    name: 'My Workspace',
-    color: '#6366f1',
-    icon: 'A',
-    lastModified: now,
-  })
+  if (!(await db.workspaces.get(workspaceId)))
+    await db.workspaces.put({
+      id: workspaceId,
+      name: 'My Workspace',
+      color: '#6366f1',
+      icon: 'A',
+      lastModified: now,
+    })
 
   const starterNodes = [
     {

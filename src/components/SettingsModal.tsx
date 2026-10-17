@@ -4,26 +4,36 @@ import { buildMarkdownArchive } from '../lib/exportAll'
 import { downloadBlob } from '../lib/markdown'
 import { chooseDesktopBackupFolder, getDesktopBackupInfo, isDesktopApp, revealDesktopBackupFolder, runDesktopBackup, type DesktopBackupInfo } from '../lib/desktopBackup'
 import { disableSync, enableBrowserFolder, enableElectronFolder, resumeBrowserFolder, setDeviceName, syncNow, useSyncStatus } from '../lib/sync/syncManager'
+import { createWorkspace, deleteWorkspace, listWorkspaces, updateWorkspace, workspaceCounts } from '../lib/workspace'
+import '../components/workspace-switcher.css'
 import { db } from '../lib/db'
 import { applyTheme, getStoredTheme, type ThemePreference } from '../lib/theme'
 import { createSafetyBackup, getSafetyBackupMeta, restoreLatestSafetyBackup, importWorkspaceBackup } from '../lib/safetyBackup'
 import 'dexie-export-import'
 import { useLiveQuery } from 'dexie-react-hooks'
 
+type SettingsTab = 'data' | 'areas' | 'appearance' | 'about' | 'workspaces'
+
 interface SettingsModalProps {
   isOpen: boolean
   onClose: () => void
+  workspaceId: string
+  onSwitchWorkspace: (id: string) => void
+  initialTab?: SettingsTab
 }
 
-export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
+export function SettingsModal({ isOpen, onClose, workspaceId, onSwitchWorkspace, initialTab = 'data' }: SettingsModalProps) {
   const [isExporting, setIsExporting] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
   const [backupMeta, setBackupMeta] = useState(() => getSafetyBackupMeta())
-  const [activeTab, setActiveTab] = useState<'data' | 'areas' | 'appearance' | 'about'>('data')
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab)
   const [theme, setTheme] = useState<ThemePreference>(() => getStoredTheme())
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const areas = useLiveQuery(() => db.areas.orderBy('sort').toArray(), [], [])
-  const player = useLiveQuery(() => db.playerProfiles.toCollection().first(), [], undefined)
+  const areas = useLiveQuery(() => db.areas.where('workspaceId').equals(workspaceId).sortBy('sort'), [workspaceId], [])
+  const player = useLiveQuery(() => db.playerProfiles.where('workspaceId').equals(workspaceId).first(), [workspaceId], undefined)
+  const workspaces = useLiveQuery(listWorkspaces, [], [])
+  const counts = useLiveQuery(async () => Object.fromEntries(await Promise.all((await listWorkspaces()).map(async w => [w.id, await workspaceCounts(w.id)]))), [], {} as Record<string, { boards: number; tasks: number; notes: number; docs: number }>)
+  const [newWorkspace, setNewWorkspace] = useState({ name: '', starter: false })
   const [storage, setStorage] = useState<StorageStatus | null>(null)
   const [desktop, setDesktop] = useState<DesktopBackupInfo | null>(null)
   const [busy, setBusy] = useState<'markdown' | 'desktop' | 'protect' | 'sync' | null>(null)
@@ -68,7 +78,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     setBusy('markdown')
     setNotice(null)
     try {
-      const { blob, summary, files } = await buildMarkdownArchive('default-ws')
+      const { blob, summary, files } = await buildMarkdownArchive(workspaceId)
       downloadBlob(`atlas-export-${new Date().toISOString().slice(0, 10)}.zip`, blob)
       const parts = Object.entries(summary).map(([key, value]) => `${value} ${key}`)
       setNotice(`Bundled ${files} files: ${parts.join(', ') || 'nothing to export yet'}.`)
@@ -227,6 +237,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         {/* Tabs */}
         <div className="flex border-b" style={{ borderColor: 'var(--border-light)' }}>
           <button
+            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'workspaces' ? 'border-[var(--brand-primary)] text-[var(--brand-primary)]' : 'border-transparent text-[var(--text-secondary)]'}`}
+            onClick={() => setActiveTab('workspaces')}
+          >◆ Workspaces</button>
+          <button
             className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'areas' ? 'border-[var(--brand-primary)] text-[var(--brand-primary)]' : 'border-transparent text-[var(--text-secondary)]'}`}
             onClick={() => setActiveTab('areas')}
           >🌈 Areas</button>
@@ -263,7 +277,69 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         </div>
 
         <div className="modal-body">
-          {activeTab === 'areas' && <div className="space-y-4"><div><h3 className="font-medium">Life Areas</h3><p className="text-sm" style={{color:'var(--text-tertiary)'}}>Use colors to keep family, personal, work, and creative plans clear while seeing everything together.</p></div>{areas.map(a=><div key={a.id} className="flex items-center gap-3"><input type="color" value={a.color} onChange={e=>db.areas.update(a.id,{color:e.target.value})}/><input className="input flex-1" value={a.name} onChange={e=>db.areas.update(a.id,{name:e.target.value})}/><input className="input" style={{width:58}} value={a.icon} onChange={e=>db.areas.update(a.id,{icon:e.target.value})}/><button className="btn btn-ghost btn-sm" onClick={()=>db.areas.update(a.id,{archived:!a.archived})}>{a.archived?'Restore':'Archive'}</button></div>)}<button className="btn btn-secondary" onClick={()=>db.areas.add({id:`area-${crypto.randomUUID()}`,workspaceId:'default-ws',name:'New Area',color:'#14b8a6',icon:'●',sort:Date.now()})}>+ Add area</button></div>}
+          {activeTab === 'workspaces' && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="font-medium">Workspaces</h3>
+                <p className="text-sm" style={{ color: 'var(--text-tertiary)' }}>
+                  Separate spaces with their own boards, tasks, notes, docs, categories, and journals. Everything stays in this browser; backups, exports, and sync cover all of them.
+                </p>
+              </div>
+              {workspaces.map(w => {
+                const c = counts[w.id]
+                return (
+                  <div className="workspace-row" key={w.id}>
+                    <input className="input" style={{ width: 52, flex: 'none', textAlign: 'center' }} aria-label="Workspace icon" defaultValue={w.icon ?? 'A'} onBlur={e => void updateWorkspace(w.id, { icon: e.target.value.trim() || 'A' })} />
+                    <input type="color" aria-label="Workspace color" value={w.color ?? '#6366f1'} onChange={e => void updateWorkspace(w.id, { color: e.target.value })} />
+                    <input className="input" aria-label="Workspace name" defaultValue={w.name} onBlur={e => e.target.value.trim() && void updateWorkspace(w.id, { name: e.target.value.trim() })} />
+                    {c && <small>{c.boards} maps · {c.tasks} tasks · {c.notes + c.docs} pages</small>}
+                    {w.id === workspaceId ? (
+                      <span className="text-caption">Current</span>
+                    ) : (
+                      <button className="btn btn-ghost btn-sm" onClick={() => onSwitchWorkspace(w.id)}>
+                        Switch
+                      </button>
+                    )}
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      disabled={workspaces.length <= 1}
+                      onClick={() => {
+                        if (!confirm(`Delete “${w.name}” and everything in it? A rescue copy of the whole database is made first.`)) return
+                        void (async () => {
+                          try {
+                            await createSafetyBackup('before-reset')
+                            await deleteWorkspace(w.id)
+                            if (w.id === workspaceId) onSwitchWorkspace((await listWorkspaces())[0].id)
+                          } catch (error) {
+                            alert(error instanceof Error ? error.message : 'Could not delete the workspace.')
+                          }
+                        })()
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                )
+              })}
+              <form
+                className="flex items-center gap-2 flex-wrap"
+                onSubmit={e => {
+                  e.preventDefault()
+                  void createWorkspace(newWorkspace.name, { starter: newWorkspace.starter }).then(id => {
+                    setNewWorkspace({ name: '', starter: false })
+                    onSwitchWorkspace(id)
+                  })
+                }}
+              >
+                <input className="input flex-1" aria-label="New workspace name" placeholder="New workspace name" value={newWorkspace.name} onChange={e => setNewWorkspace({ ...newWorkspace, name: e.target.value })} required />
+                <label className="text-caption flex items-center gap-1">
+                  <input type="checkbox" checked={newWorkspace.starter} onChange={e => setNewWorkspace({ ...newWorkspace, starter: e.target.checked })} /> Include starter examples
+                </label>
+                <button className="btn btn-primary btn-sm">Create and switch</button>
+              </form>
+            </div>
+          )}
+          {activeTab === 'areas' && <div className="space-y-4"><div><h3 className="font-medium">Life Areas</h3><p className="text-sm" style={{color:'var(--text-tertiary)'}}>Use colors to keep family, personal, work, and creative plans clear while seeing everything together.</p></div>{areas.map(a=><div key={a.id} className="flex items-center gap-3"><input type="color" value={a.color} onChange={e=>db.areas.update(a.id,{color:e.target.value})}/><input className="input flex-1" value={a.name} onChange={e=>db.areas.update(a.id,{name:e.target.value})}/><input className="input" style={{width:58}} value={a.icon} onChange={e=>db.areas.update(a.id,{icon:e.target.value})}/><button className="btn btn-ghost btn-sm" onClick={()=>db.areas.update(a.id,{archived:!a.archived})}>{a.archived?'Restore':'Archive'}</button></div>)}<button className="btn btn-secondary" onClick={()=>db.areas.add({id:`area-${crypto.randomUUID()}`,workspaceId,name:'New Area',color:'#14b8a6',icon:'●',sort:Date.now()})}>+ Add area</button></div>}
           {activeTab === 'data' && (
             <div className="space-y-6">
               <div className="safety-card">

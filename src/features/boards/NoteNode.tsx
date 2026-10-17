@@ -5,7 +5,7 @@ import { RichTextEditor } from '../../components/RichTextEditor'
 import { db, type Task } from '../../lib/db'
 import { emitOpenTask } from '../../lib/events'
 
-const WORKSPACE_ID = 'default-ws'
+import { getActiveWorkspaceId } from '../../lib/workspace'
 
 // Sticky note color presets
 const noteColors = [
@@ -44,11 +44,11 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
   const handleCreateTask = async (text: string) => {
     if (!text.trim()) return
     
-    let list = await db.lists.where('workspaceId').equals(WORKSPACE_ID).first()
+    let list = await db.lists.where('workspaceId').equals(getActiveWorkspaceId()).first()
     if (!list) {
       const listId = `l_${Date.now()}`
-      await db.lists.put({ id: listId, workspaceId: WORKSPACE_ID, title: 'General', sort: 0 })
-      list = { id: listId, workspaceId: WORKSPACE_ID, title: 'General', sort: 0 }
+      await db.lists.put({ id: listId, workspaceId: getActiveWorkspaceId(), title: 'General', sort: 0 })
+      list = { id: listId, workspaceId: getActiveWorkspaceId(), title: 'General', sort: 0 }
     }
 
     const task: Task = {

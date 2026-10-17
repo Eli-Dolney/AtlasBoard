@@ -1,11 +1,9 @@
 import './index.css'
 import './planner.css'
-import { ensurePlanner } from './lib/planner'
 import React, { lazy, Suspense, useEffect, useState } from 'react'
 import AreaFilter from './components/AreaFilter'
 import { db } from './lib/db'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ensureLifeHub } from './lib/lifeBootstrap'
 import { AreaSelectionProvider } from './lib/areaSelection'
 import type { Command } from './components/CommandMenu'
 import { emitCreateTable, emitCreateTaskList } from './lib/events'
@@ -14,6 +12,9 @@ import { openAtlasItem } from './lib/navigation'
 import { createMindMapForTemplate } from './lib/mindmapCreation'
 import { useSyncStatus } from './lib/sync/syncManager'
 import { ROUTES, routeFromHash, type Route } from './lib/routes'
+import { ensureWorkspaceReady, getActiveWorkspaceId, setActiveWorkspaceId } from './lib/workspace'
+import { WorkspaceProvider } from './components/WorkspaceProvider'
+import WorkspaceSwitcher from './components/WorkspaceSwitcher'
 
 const ProjectsPage = lazy(() => import('./features/planner/ProjectsPage'))
 const InboxPage = lazy(() => import('./features/planner/InboxPage'))
@@ -71,7 +72,17 @@ const navSections = [
 ]
 
 function App() {
-  const workspaceId = 'default-ws'
+  // The active workspace is remembered per browser; everything below is scoped to it.
+  const [workspaceId, setWorkspaceId] = useState(getActiveWorkspaceId)
+  const [settingsTab, setSettingsTab] = useState<'data' | 'workspaces'>('data')
+  const areaFilterKey = (id: string) => `atlas-area-filter:${id}`
+  const loadAreaFilter = (id: string): string[] => {
+    try {
+      return JSON.parse(localStorage.getItem(areaFilterKey(id)) || '[]')
+    } catch {
+      return []
+    }
+  }
 
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 760)
   useEffect(() => {
@@ -87,11 +98,20 @@ function App() {
   const [pomodoroOpen, setPomodoroOpen] = useState(false)
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null)
   const [rewardsReady,setRewardsReady]=useState(false)
-  const [selectedAreas, setSelectedAreas] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('atlas-area-filter') || '[]') } catch { return [] } })
+  const [selectedAreas, setSelectedAreas] = useState<string[]>(() => loadAreaFilter(getActiveWorkspaceId()))
   const areas = useLiveQuery(() => db.areas.where('workspaceId').equals(workspaceId).sortBy('sort'), [workspaceId], [])
   const sync = useSyncStatus()
-  useEffect(() => { void ensureLifeHub(workspaceId).then(() => ensurePlanner(workspaceId)) }, [workspaceId])
-  useEffect(() => { localStorage.setItem('atlas-area-filter', JSON.stringify(selectedAreas)) }, [selectedAreas])
+  useEffect(() => { void ensureWorkspaceReady(workspaceId) }, [workspaceId])
+  useEffect(() => { localStorage.setItem(areaFilterKey(workspaceId), JSON.stringify(selectedAreas)) }, [selectedAreas, workspaceId])
+  const switchWorkspace = (id: string) => {
+    void ensureWorkspaceReady(id).then(() => {
+      setActiveWorkspaceId(id)
+      setWorkspaceId(id)
+      setSelectedAreas(loadAreaFilter(id))
+      setSettingsOpen(false)
+      navigate('dashboard')
+    })
+  }
   useEffect(()=>{const id=window.setTimeout(()=>setRewardsReady(true),1200);return()=>window.clearTimeout(id)},[])
   useEffect(() => {
     const onInstallPrompt = (event: Event) => {
@@ -201,22 +221,24 @@ function App() {
 
   const fill = (child: React.ReactNode) => <div style={{ height: '100%' }}>{child}</div>
   const padded = (child: React.ReactNode, full = false) => <div className="p-6" style={full ? { height: '100%' } : undefined}>{child}</div>
-  const views: Record<Route, () => React.ReactNode> = {
-    inbox: () => <InboxPage workspaceId={workspaceId} />,
-    projects: () => <ProjectsPage workspaceId={workspaceId} />,
-    journal: () => <JournalPage workspaceId={workspaceId} />,
-    review: () => <WeeklyReviewPage workspaceId={workspaceId} selectedAreas={selectedAreas} />,
-    categories: () => <Categories workspaceId={workspaceId} />,
-    dashboard: () => <TodayPage workspaceId={workspaceId} selectedAreas={selectedAreas} onNavigate={r => navigate(r as Route)} />,
-    overview: () => <DashboardPage workspaceId={workspaceId} onNavigate={r => navigate(r as Route)} />,
-    mind: () => (
+  type RouteContext = { workspaceId: string; selectedAreas: string[]; navigate: (to: Route) => void }
+  const routeContext: RouteContext = { workspaceId, selectedAreas, navigate }
+  const views: Record<Route, (ctx: RouteContext) => React.ReactNode> = {
+    inbox: ctx => <InboxPage workspaceId={ctx.workspaceId} />,
+    projects: ctx => <ProjectsPage workspaceId={ctx.workspaceId} />,
+    journal: ctx => <JournalPage workspaceId={ctx.workspaceId} />,
+    review: ctx => <WeeklyReviewPage workspaceId={ctx.workspaceId} selectedAreas={ctx.selectedAreas} />,
+    categories: ctx => <Categories workspaceId={ctx.workspaceId} />,
+    dashboard: ctx => <TodayPage workspaceId={ctx.workspaceId} selectedAreas={ctx.selectedAreas} onNavigate={r => ctx.navigate(r as Route)} />,
+    overview: ctx => <DashboardPage workspaceId={ctx.workspaceId} onNavigate={r => ctx.navigate(r as Route)} />,
+    mind: ctx => (
       <div style={{ height: '100%', position: 'relative' }}>
         <MindMapsPage
-          workspaceId={workspaceId}
-          selectedAreas={selectedAreas}
+          workspaceId={ctx.workspaceId}
+          selectedAreas={ctx.selectedAreas}
           onOpenTools={t => {
             const target = ({ kanban: 'tasks', tables: 'tables', calendar: 'calendar', notes: 'notes', docs: 'docs', goals: 'goals' } as const)[t]
-            if (target) navigate(target)
+            if (target) ctx.navigate(target)
           }}
         />
         {!sidebarOpen && (
@@ -226,35 +248,35 @@ function App() {
         )}
       </div>
     ),
-    tables: () => padded(<TablesView workspaceId={workspaceId} />),
-    tasks: () => <TasksPage workspaceId={workspaceId} />,
-    graph: () => fill(<GraphPage workspaceId={workspaceId} />),
-    calendar: () => padded(<CalendarPage workspaceId={workspaceId} selectedAreas={selectedAreas} />, true),
-    notes: () => fill(<NotesPage workspaceId={workspaceId} />),
+    tables: ctx => padded(<TablesView workspaceId={ctx.workspaceId} />),
+    tasks: ctx => <TasksPage workspaceId={ctx.workspaceId} />,
+    graph: ctx => fill(<GraphPage workspaceId={ctx.workspaceId} />),
+    calendar: ctx => padded(<CalendarPage workspaceId={ctx.workspaceId} selectedAreas={ctx.selectedAreas} />, true),
+    notes: ctx => fill(<NotesPage workspaceId={ctx.workspaceId} />),
     templates: () => padded(<TemplatesPage onSelectTemplate={handleTemplateSelect} />),
-    focus: () => <FocusPage workspaceId={workspaceId} />,
-    habits: () => <HabitsPage workspaceId={workspaceId} />,
-    goals: () => <GoalsPage workspaceId={workspaceId} />,
-    gantt: () =>
+    focus: ctx => <FocusPage workspaceId={ctx.workspaceId} />,
+    habits: ctx => <HabitsPage workspaceId={ctx.workspaceId} />,
+    goals: ctx => <GoalsPage workspaceId={ctx.workspaceId} />,
+    gantt: ctx =>
       padded(
         <>
           <h1 className="text-2xl font-bold mb-4">Timeline View</h1>
-          <GanttView workspaceId={workspaceId} />
+          <GanttView workspaceId={ctx.workspaceId} />
         </>,
         true
       ),
-    gallery: () =>
+    gallery: ctx =>
       padded(
         <>
           <h1 className="text-2xl font-bold mb-4">Gallery View</h1>
-          <GalleryView workspaceId={workspaceId} />
+          <GalleryView workspaceId={ctx.workspaceId} />
         </>
       ),
-    docs: () => fill(<DocsPage workspaceId={workspaceId} />),
+    docs: ctx => fill(<DocsPage workspaceId={ctx.workspaceId} />),
   }
 
   return (
-    <AreaSelectionProvider selected={selectedAreas}><div className="app-shell">
+    <WorkspaceProvider workspaceId={workspaceId}><AreaSelectionProvider selected={selectedAreas}><div className="app-shell">
       {/* Sidebar */}
       <aside
         className={`sidebar ${sidebarOpen ? 'open' : ''}`}
@@ -272,6 +294,14 @@ function App() {
             <img className="sidebar-brand-icon" src={`${import.meta.env.BASE_URL}atlas-home-icon.svg`} alt="" />
             <span>atlas<span className="brand-caption">a little space for everything</span></span>
           </div>
+          <WorkspaceSwitcher
+            workspaceId={workspaceId}
+            onSwitch={switchWorkspace}
+            onManage={() => {
+              setSettingsTab('workspaces')
+              setSettingsOpen(true)
+            }}
+          />
         </div>
 
         <nav className="sidebar-nav">
@@ -386,19 +416,19 @@ function App() {
 
         {/* Main Body */}
         <Suspense fallback={<div className="page-loading"><span>Loading your workspace…</span></div>}><main className="main-body">
-          {views[route]()}
+          {views[route](routeContext)}
         </main></Suspense>
       </div>
 
       <Suspense fallback={null}>
         <FocusRuntime workspaceId={workspaceId}/>
         {cmdOpen&&<CommandMenu open onClose={() => setCmdOpen(false)} commands={commands} />}
-        {searchOpen&&<SearchDialog isOpen onClose={() => setSearchOpen(false)} onSelectResult={handleSearchResult} />}
-        {settingsOpen&&<SettingsModal isOpen onClose={() => setSettingsOpen(false)} />}
+        {searchOpen&&<SearchDialog workspaceId={workspaceId} isOpen onClose={() => setSearchOpen(false)} onSelectResult={handleSearchResult} />}
+        {settingsOpen&&<SettingsModal isOpen onClose={() => { setSettingsOpen(false); setSettingsTab('data') }} workspaceId={workspaceId} onSwitchWorkspace={switchWorkspace} initialTab={settingsTab} />}
         {pomodoroOpen&&<PomodoroTimer workspaceId={workspaceId} isOpen onClose={() => setPomodoroOpen(false)} />}
         {rewardsReady&&<RewardToast workspaceId={workspaceId}/>}
       </Suspense>
-    </div></AreaSelectionProvider>
+    </div></AreaSelectionProvider></WorkspaceProvider>
   )
 }
 

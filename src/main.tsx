@@ -9,6 +9,7 @@ import { requestPersistentStorage } from './lib/storage'
 import { startDesktopBackups } from './lib/desktopBackup'
 import { pruneOrphanAttachments } from './lib/attachments'
 import { bootSync } from './lib/sync/syncManager'
+import { getActiveWorkspaceId } from './lib/workspace'
 
 initTheme()
 
@@ -24,7 +25,7 @@ void ensureStarterData().then(() => {
   startDesktopBackups()
   void bootSync()
   // Images removed from pages linger for a day, then get cleaned up.
-  window.setTimeout(() => void pruneOrphanAttachments('default-ws').catch(() => undefined), 30_000)
+  window.setTimeout(() => void pruneOrphanAttachments(getActiveWorkspaceId()).catch(() => undefined), 30_000)
 })
 
 if ('Notification' in window) {
