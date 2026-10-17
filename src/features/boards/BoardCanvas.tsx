@@ -36,6 +36,9 @@ import { WelcomeScreen } from '../../components/WelcomeScreen'
 import { parseCustomMindMapTemplate, resolveMindMapTemplateId, type BuiltInTemplateId } from './mindmapTemplates'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { openAtlasItem } from '../../lib/navigation'
+import OutlinePanel from './OutlinePanel'
+import { graphToOutline, outlineToGraph, parseOutlineFile, serializeMarkdown, serializeOpml } from '../../lib/outline'
+import { downloadText, safeFilename } from '../../lib/markdown'
 
 // --- helpers for layout
 function radialLayout(rootId: string, nodes: Node[], edges: Edge[]): Node[] {
@@ -230,6 +233,8 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
   const [title, setTitle] = useState('Untitled Board')
   const [focusRootId, setFocusRootId] = useState<string | null>(null)
   const [showSearch, setShowSearch] = useState(false)
+  const [showOutline, setShowOutline] = useState(() => localStorage.getItem('atlas-outline-open') === '1')
+  useEffect(() => localStorage.setItem('atlas-outline-open', showOutline ? '1' : '0'), [showOutline])
   const [showWelcome, setShowWelcome] = useState(() => !localStorage.getItem('atlas-welcome-shown'))
   // The welcome screen is for first visits. Someone who already has several
   // maps (or restored a copy) skips it unless Settings asked to show it again.
@@ -1493,6 +1498,43 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
     )
   }, [edges, focusRootId, nodes, setNodes])
 
+  // Stable arrange that reads the latest graph from refs, safe right after a state update.
+  const arrangeLatest = useCallback(() => {
+    const n = nodesRef.current
+    const e = edgesRef.current
+    const incoming = new Set(e.map(x => String(x.target)))
+    const rootId = n.find(x => !incoming.has(x.id))?.id ?? n[0]?.id
+    if (!rootId) return
+    const laidOut = hierarchicalLayout(rootId, n, e)
+    setNodes(cur =>
+      cur.map(x => {
+        const next = laidOut.find(y => y.id === x.id)
+        return next ? { ...x, position: next.position } : x
+      })
+    )
+  }, [setNodes])
+
+  // Outline import: appended as new top-level branches, then laid out.
+  const importOutline = useCallback(
+    async (file: File) => {
+      try {
+        const parsed = parseOutlineFile(file.name, await file.text())
+        if (!parsed.length) return
+        const current = graphToOutline(nodesRef.current, edgesRef.current)
+        const result = outlineToGraph([...current, ...parsed], { nodes: nodesRef.current, edges: edgesRef.current }, {
+          makeNode: (id, text, position) => ({ id: id ?? `n${Date.now()}_${Math.round(Math.random() * 1000)}`, type: 'editable', position, data: { label: text } }),
+          makeEdge: (source, target) => ({ id: `e-${source}-${target}`, source, target, type: 'smoothstep' }),
+        })
+        setNodes(result.nodes)
+        setEdges(result.edges)
+        window.setTimeout(arrangeLatest, 50)
+      } catch (error) {
+        alert(error instanceof Error ? error.message : 'That outline could not be read.')
+      }
+    },
+    [arrangeLatest, setEdges, setNodes]
+  )
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpenMenu(null)
@@ -1654,6 +1696,14 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
               Help ▾
             </button>
           </div>
+          <button
+            className={`toolbar-btn ${showOutline ? 'is-active' : ''}`}
+            aria-pressed={showOutline}
+            title="Edit this map as an indented list"
+            onClick={() => setShowOutline(v => !v)}
+          >
+            Outline
+          </button>
           <button className="toolbar-btn" onClick={() => tidyLayout(nodes, edges, setNodes)}>
             Tidy
           </button>
@@ -2036,6 +2086,39 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
                     }}
                   />
                 </label>
+                <div className="toolbar-sep" />
+                <button
+                  className="toolbar-btn w-full justify-start"
+                  onClick={() => {
+                    setOpenMenu(null)
+                    downloadText(`${safeFilename(title)}.md`, `# ${title}\n\n${serializeMarkdown(graphToOutline(nodes, edges))}\n`, 'text/markdown;charset=utf-8')
+                  }}
+                >
+                  Export outline (.md)
+                </button>
+                <button
+                  className="toolbar-btn w-full justify-start"
+                  onClick={() => {
+                    setOpenMenu(null)
+                    downloadText(`${safeFilename(title)}.opml`, serializeOpml(graphToOutline(nodes, edges), title), 'text/x-opml;charset=utf-8')
+                  }}
+                >
+                  Export OPML
+                </button>
+                <label className="toolbar-btn w-full cursor-pointer justify-start">
+                  Import outline (.md / .opml)
+                  <input
+                    type="file"
+                    accept=".md,.markdown,.txt,.opml,text/markdown,text/plain,text/x-opml,application/xml,text/xml"
+                    className="hidden"
+                    onChange={e => {
+                      const file = e.target.files?.[0]
+                      setOpenMenu(null)
+                      if (file) void importOutline(file)
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
               </div>
             )}
             {openMenu === 'edit' && (
@@ -2283,6 +2366,27 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
           ⇔
         </button>
       </div>
+
+      {showOutline && showUI && (
+        <OutlinePanel
+          nodes={nodes}
+          edges={edges}
+          title={title}
+          onApply={(nextNodes, nextEdges) => {
+            setNodes(nextNodes)
+            setEdges(nextEdges)
+          }}
+          onRename={(id, text) => setNodes(cur => cur.map(n => (n.id === id ? { ...n, data: { ...(n.data as NodeData), label: text } } : n)))}
+          onArrange={arrangeLatest}
+          onFocusNode={id => {
+            const node = nodesRef.current.find(n => n.id === id)
+            if (!node) return
+            setNodes(cur => cur.map(n => ({ ...n, selected: n.id === id })))
+            rfInstance.current?.setCenter?.(node.position.x, node.position.y, { zoom: 1.1, duration: 400 })
+          }}
+          onClose={() => setShowOutline(false)}
+        />
+      )}
 
       {/* Right inspector - persistent even without selection */}
       <div

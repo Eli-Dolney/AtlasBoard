@@ -16,7 +16,7 @@ describe('markdown archive', () => {
       ],
       edges: [{ source: 'a', target: 'b' }],
     })
-    expect(boardToOutline(data)).toBe('- Root\n  - Child\n    note\n- Loose')
+    expect(boardToOutline(data)).toBe('- Root\n  - Child\n- Loose')
   })
 
   it('bundles docs by folder, notes, tasks, boards, and tables', async () => {
@@ -38,10 +38,12 @@ describe('markdown archive', () => {
 
     const { blob, summary, files } = await buildMarkdownArchive('ws')
     expect(summary).toEqual({ docs: 2, notes: 1, 'task lists': 1, 'mind maps': 1, tables: 1 })
-    expect(files).toBe(7)
+    expect(files).toBe(8)
     const text = new TextDecoder('latin1').decode(new Uint8Array(await blob.arrayBuffer()))
     expect(text).toContain('docs/Parent/Child Doc.md')
     expect(text).toContain('- [x] Buy milk\n  - [ ] Sub')
     expect(text).toContain('Title\r\nDune\r\n')
+    expect(text).toContain('boards/Map.opml')
+    expect(text).toContain('<outline text="X"/>')
   })
 })

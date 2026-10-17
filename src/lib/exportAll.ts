@@ -1,47 +1,33 @@
 import { db, type Doc } from './db'
 import { ZipWriter } from './zip'
-import { htmlToMarkdown, markdownDocument, safeFilename, type MarkdownOptions } from './markdown'
+import { markdownDocument, safeFilename, type MarkdownOptions } from './markdown'
+import { graphToOutline, serializeMarkdown, serializeOpml } from './outline'
 import { extensionForType } from './attachments'
 import { tableToCsv } from './csv'
 
-type FlowNode = { id: string; data?: { label?: string; text?: string } }
-type FlowEdge = { source: string; target: string }
+type FlowNode = { id: string; position?: { x: number; y: number }; type?: string; data?: Record<string, unknown> }
+type FlowEdge = { id?: string; source: string; target: string }
 
-// Mind maps become an indented outline: roots first, children by edge order.
-export function boardToOutline(data: string) {
-  let parsed: { nodes?: FlowNode[]; edges?: FlowEdge[] }
+function parseBoard(data: string) {
   try {
-    parsed = JSON.parse(data || '{}')
+    const parsed = JSON.parse(data || '{}') as { nodes?: FlowNode[]; edges?: FlowEdge[] }
+    const nodes = (parsed.nodes ?? []).map(n => ({ ...n, position: n.position ?? { x: 0, y: 0 } }))
+    const edges = (parsed.edges ?? []).map((e, i) => ({ ...e, id: e.id ?? `e${i}` }))
+    return { nodes, edges }
   } catch {
-    return ''
+    return { nodes: [], edges: [] }
   }
-  const nodes = parsed.nodes ?? []
-  const edges = parsed.edges ?? []
-  const children = new Map<string, string[]>()
-  const hasParent = new Set<string>()
-  for (const edge of edges) {
-    if (!children.has(edge.source)) children.set(edge.source, [])
-    children.get(edge.source)!.push(edge.target)
-    hasParent.add(edge.target)
-  }
-  const byId = new Map(nodes.map(n => [n.id, n]))
-  const lines: string[] = []
-  const seen = new Set<string>()
-  const walk = (id: string, depth: number) => {
-    if (seen.has(id) || !byId.has(id)) return
-    seen.add(id)
-    const node = byId.get(id)!
-    const label = (node.data?.label ?? 'Untitled').replace(/\s+/g, ' ').trim()
-    lines.push(`${'  '.repeat(depth)}- ${label}`)
-    if (node.data?.text) {
-      const text = htmlToMarkdown(node.data.text)
-      if (text) lines.push(...text.split('\n').map(line => `${'  '.repeat(depth + 1)}${line}`))
-    }
-    for (const child of children.get(id) ?? []) walk(child, depth + 1)
-  }
-  for (const node of nodes) if (!hasParent.has(node.id)) walk(node.id, 0)
-  for (const node of nodes) walk(node.id, 0) // anything left in cycles
-  return lines.join('\n')
+}
+
+// Mind maps become an indented outline (same code as the Outline panel).
+export function boardToOutline(data: string) {
+  const { nodes, edges } = parseBoard(data)
+  return serializeMarkdown(graphToOutline(nodes, edges))
+}
+
+export function boardToOpml(data: string, title: string) {
+  const { nodes, edges } = parseBoard(data)
+  return serializeOpml(graphToOutline(nodes, edges), title)
 }
 
 function docPath(doc: Doc, byId: Map<string, Doc>) {
@@ -158,6 +144,7 @@ export async function buildMarkdownArchive(workspaceId: string) {
   for (const board of await db.boards.where('workspaceId').equals(workspaceId).toArray()) {
     const outline = boardToOutline(board.data)
     zip.add(`boards/${safeFilename(board.title)}.md`, `# ${board.title}\n\n${outline}\n`, new Date(board.updatedAt))
+    zip.add(`boards/${safeFilename(board.title)}.opml`, boardToOpml(board.data, board.title), new Date(board.updatedAt))
     count('mind maps')
   }
 
@@ -174,7 +161,7 @@ export async function buildMarkdownArchive(workspaceId: string) {
     `Exported ${new Date().toLocaleString()} from Atlas Boards.`,
     '',
     'Documents, notes, journal entries, ideas, and projects are Markdown files with YAML front matter.',
-    'Task lists and mind maps are Markdown outlines. Tables are CSV. Images are in attachments/.',
+    'Task lists and mind maps are Markdown outlines (maps also as OPML for other mind-map apps). Tables are CSV. Images are in attachments/.',
     '',
     'This export is for reading and moving your writing to other tools.',
     'To restore a complete workspace into Atlas, use the JSON copy from Settings → Data & Backup instead.',
