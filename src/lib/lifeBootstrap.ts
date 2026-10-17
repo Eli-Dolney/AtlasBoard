@@ -9,7 +9,7 @@ export const DEFAULT_AREAS: Area[] = [
 
 export async function ensureLifeHub(workspaceId: string) {
   const count = await db.areas.where('workspaceId').equals(workspaceId).count()
-  if (!count) await db.areas.bulkPut(DEFAULT_AREAS.map(a => ({ ...a, workspaceId })))
+  if (!count) await db.areas.bulkPut(DEFAULT_AREAS.map(a => ({ ...a, id: workspaceId === 'default-ws' ? a.id : `${workspaceId}-${a.id}`, workspaceId })))
   else {
     const personal=await db.areas.get('area-personal')
     if(personal?.workspaceId===workspaceId&&personal.name==='Personal'&&personal.icon==='✨') await db.areas.update(personal.id,{icon:'👤'})

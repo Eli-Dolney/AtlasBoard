@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atlas-home-v1.1.1'
+const CACHE_NAME = 'atlas-home-v1.2-shared'
 const APP_SHELL = ['./', './manifest.webmanifest', './atlas-home-192.png', './atlas-home-512.png']
 
 self.addEventListener('install', event => {
@@ -16,6 +16,7 @@ self.addEventListener('activate', event => {
 })
 
 self.addEventListener('fetch', event => {
+  if (new URL(event.request.url).pathname.startsWith('/api/') || new URL(event.request.url).pathname.startsWith('/collaboration')) return
   if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return
 
   event.respondWith(

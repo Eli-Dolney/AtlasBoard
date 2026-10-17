@@ -37,9 +37,18 @@
     "test:watch": "vitest",
     "check:bundle": "node scripts/check-bundle.mjs",
     "analyze": "npm run build && node scripts/report-bundle.mjs",
-    "clean": "rm -rf dist node_modules/.vite"
+    "clean": "rm -rf dist node_modules/.vite",
+    "check:server": "tsc -p server/tsconfig.json",
+    "server": "tsx server/index.ts",
+    "test:server": "node --import tsx --test server/*.test.ts",
+    "test:collaboration": "playwright test",
+    "shared:start": "bash scripts/shared/start.command",
+    "shared:stop": "bash scripts/shared/stop.command",
+    "shared:backup": "bash scripts/shared/backup.command"
   },
   "dependencies": {
+    "@hocuspocus/provider": "^4.7.0",
+    "@hocuspocus/server": "^4.7.0",
     "@reactflow/background": "^11.3.14",
     "@reactflow/controls": "^11.2.14",
     "@reactflow/core": "^11.11.4",
@@ -63,11 +72,17 @@
     "dexie": "^4.0.11",
     "dexie-export-import": "^4.1.4",
     "dexie-react-hooks": "^4.2.0",
+    "express": "^5.2.1",
     "html-to-image": "^1.11.13",
     "lowlight": "^3.3.0",
     "minisearch": "^7.2.0",
+    "pg": "^8.23.0",
     "react": "^19.1.1",
-    "react-dom": "^19.1.1"
+    "react-dom": "^19.1.1",
+    "y-indexeddb": "^9.0.12",
+    "yjs": "^13.6.32",
+    "zod": "^4.6.5",
+    "tsx": "^4.23.13"
   },
   "build": {
     "appId": "com.elidolney.atlashome",
@@ -89,20 +104,30 @@
       "target": [
         {
           "target": "dmg",
-          "arch": ["arm64", "x64"]
+          "arch": [
+            "arm64",
+            "x64"
+          ]
         },
         {
           "target": "zip",
-          "arch": ["arm64", "x64"]
+          "arch": [
+            "arm64",
+            "x64"
+          ]
         }
       ]
     }
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.8",
     "@eslint/js": "^9.32.0",
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4.1.11",
     "@testing-library/react": "^16.3.2",
+    "@types/express": "^5.0.6",
     "@types/node": "^22.15.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.1.9",
     "@types/react-dom": "^19.1.7",
     "@vitejs/plugin-react": "^4.7.0",

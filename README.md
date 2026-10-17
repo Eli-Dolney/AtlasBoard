@@ -1,11 +1,30 @@
 # Atlas Boards — Premium Local Mind Map & Planner
 
+## Personal workspace
+
+The personal app now brings together Today, Inbox & Ideas, Projects, Tasks, Calendar, Journal, Focus, and visual Boards. Notes, docs, habits, and other existing tools remain in the collapsible Library.
+
+- **Tonight → tomorrow:** open Journal → Daily journal, choose Nightly Review, and create an entry. Write freely, capture linked tasks or ideas, and choose up to three priorities for tomorrow. Today uses those same tasks. Unfinished priorities are offered for review, never carried forward automatically.
+- **Journals:** Dream journal, Daily journal, and Random & whatever are included. Add or rename journals, edit templates, browse dated entries, and search your writing. Templates are copied into new entries, preserving past entries.
+- **Ideas and projects:** capture without a deadline. Turn an idea into a task or project while retaining the original notes. Projects collect task lists, notes, and mind maps. Categories and comma-separated tags organize your content.
+- **Task workflows:** select a list, open List settings, and customize its stages. Each stage maps to To do, In progress, Blocked, or Done. Tasks can have subtasks and appear in lists, boards, daily priorities, and calendars without duplication.
+- **Calendar:** task deadlines and scheduled work blocks appear separately. Dragging unscheduled work schedules a block without inventing a deadline. Existing events and recurrence remain available.
+- **Deep work:** choose a task in Focus, set a work or break duration, and start. The clock survives navigation and reload, uses elapsed time, and pauses between work/break sessions. Ending early saves only the time spent. Track your daily goal, last seven days, task totals, and session history. A closed app cannot display a completion alert; reopening reconciles the elapsed session.
+- **Storage:** everything in personal mode stays on the current device and browser/origin. Phone notes and external calendars do not automatically sync. Settings → Data & Backup exports all planner and focus data. Previous-version backups are supported; restoration preserves an undo backup first.
+
+Validation: `npm test`, `npm run lint`, and `npm run build`. With the local development server running, `node scripts/verify-planner.mjs` checks the connected workflow in an isolated Chrome profile and saves screenshots under `/tmp/atlas-planner-qa`. Set `ATLAS_PLANNER_URL` to test a different preview URL.
+
+## Optional shared projects
+
+Atlas now includes an invite-only, self-hosted server for live shared boards, tasks, and calendars. Personal planning remains local. Start with the [MacBook setup guide](SHARED-MACBOOK.md); Docker Desktop runs everything at `http://localhost:8080`. For a link your friends can open, follow the [public sharing guide](PUBLIC-SHARING.md). Shared planning includes named task lists, status columns, and month/agenda calendars. The hosted GitHub Pages demo remains local-only.
+
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-6366f1)](https://eli-dolney.github.io/AtlasBoard/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)](https://reactjs.org/)
 
-> **Free, privacy-first mind mapping + planner** — tasks, calendar, Kanban, habits, goals, notes, and docs. Everything stays in your browser. No account, no cloud.
+> **Free, privacy-first mind mapping + planner** — tasks, calendar, Kanban, habits, goals, notes, and docs. Personal mode stays in your browser. Optional self-hosted shared projects add accounts and live collaboration.
 
 **[Try the live demo](https://eli-dolney.github.io/AtlasBoard/)** · **[Run locally](#-quick-start)** · MIT licensed
 
@@ -13,11 +32,11 @@
 
 ## 🚀 Overview
 
-Atlas Boards is a powerful, local-only productivity workspace that combines the best of mind mapping, note-taking, task management, and knowledge organization. Built for privacy-conscious users who want professional-grade tools without cloud dependencies.
+Atlas Boards is a powerful, local-first productivity workspace that combines the best of mind mapping, note-taking, task management, and knowledge organization. Built for privacy-conscious users who want professional-grade tools without cloud dependencies.
 
 ### Safe family trial
 
-The Home dashboard can be tested without connecting to or changing an existing calendar or task app. **Settings → Data & Backup** can download a complete shareable copy, creates a browser rescue point before any restore, and downloads a rescue copy before the workspace is cleared. A family member can restore a shared copy in their own browser; live changes do not sync between devices yet.
+The Home dashboard can be tested without connecting to or changing an existing calendar or task app. **Settings → Data & Backup** can download a complete shareable copy, creates a browser rescue point before any restore, and downloads a rescue copy before the workspace is cleared. A family member can restore a shared copy in their own browser; these copies remain independent; use shared projects for live collaboration.
 
 **🔒 100% Local** • **⚡ Lightning Fast** • **🎨 Beautiful UI** • **🔍 Global Search** • **📝 Rich Notes**
 

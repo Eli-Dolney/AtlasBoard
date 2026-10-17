@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react'
 import { db, type Task, type TaskList } from '../lib/db'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { setTaskCompleted } from '../lib/life'
+import { createTask, deleteLinkedItem, localDate, moveTask, setTaskStatus } from '../lib/planner'
+import { toLocalDateTime } from '../lib/calendar'
+import { openAtlasItem } from '../lib/navigation'
 import RelatedMindMaps from './RelatedMindMaps'
 
 interface TaskDetailModalProps {
@@ -30,11 +33,17 @@ export function TaskDetailModal({ taskId, isOpen, onClose }: TaskDetailModalProp
   )
 
   const lists = useLiveQuery(
-    () => db.lists.toArray(),
-    [],
+    async () => { const current = task && await db.lists.get(task.listId); return current ? db.lists.where('workspaceId').equals(current.workspaceId).toArray() : [] },
+    [task?.listId],
     [] as TaskList[]
   )
-  const areas = useLiveQuery(() => db.areas.toArray(), [], [])
+  const currentWorkspaceId = lists.find(l => l.id === task?.listId)?.workspaceId
+  const areas = useLiveQuery(() => db.areas.where('workspaceId').equals(currentWorkspaceId ?? '').toArray(), [currentWorkspaceId], [])
+  const children = useLiveQuery(() => db.tasks.filter(t => t.parentId === taskId && t.listId === task?.listId).sortBy('sort'), [taskId, task?.listId], [])
+  const stages = useLiveQuery(() => db.taskStages.where('listId').equals(task?.listId ?? '').sortBy('sort'), [task?.listId], [])
+  const [subtaskTitle, setSubtaskTitle] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => { if (!isOpen) return; const close = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }; window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close) }, [isOpen, onClose])
 
   const [editedTask, setEditedTask] = useState<Partial<Task>>({})
   const [newTag, setNewTag] = useState('')
@@ -62,7 +71,11 @@ export function TaskDetailModal({ taskId, isOpen, onClose }: TaskDetailModalProp
 
   const updateTask = async (updates: Partial<Task>) => {
     setEditedTask(prev => ({ ...prev, ...updates }))
-    await db.tasks.update(task.id, updates)
+    try {
+      if (updates.listId && updates.listId !== task.listId) await moveTask(task.id, updates.listId)
+      else await db.tasks.update(task.id, updates)
+      setError('')
+    } catch { setError('Unable to save this change. Please try again.') }
   }
 
   const handleAddTag = () => {
@@ -81,17 +94,17 @@ export function TaskDetailModal({ taskId, isOpen, onClose }: TaskDetailModalProp
 
   const handleDelete = async () => {
     if (window.confirm('Are you sure you want to delete this task?')) {
-      await db.tasks.delete(task.id)
+      await deleteLinkedItem('task', task.id)
       onClose()
     }
   }
 
   const currentList = lists.find(l => l.id === task.listId)
-  const changeStatus=async(status:NonNullable<Task['status']>)=>{setEditedTask(prev=>({...prev,status}));if(status==='done'&&currentList)await setTaskCompleted(task.id,currentList.workspaceId,true);else await db.tasks.update(task.id,{status})}
+  const changeStatus=async(status:NonNullable<Task['status']>)=>{setEditedTask(prev=>({...prev,status}));if(status==='done'&&currentList)await setTaskCompleted(task.id,currentList.workspaceId,true);else await setTaskStatus(task.id,status)}
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '700px' }}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label="Task details" onClick={e => e.stopPropagation()} style={{ maxWidth: '700px' }}>
         <div className="modal-header">
           <div className="flex items-center gap-3">
             <div
@@ -108,7 +121,7 @@ export function TaskDetailModal({ taskId, isOpen, onClose }: TaskDetailModalProp
               style={{ color: 'var(--text-primary)' }}
               value={editedTask.title || ''}
               onChange={e => updateTask({ title: e.target.value })}
-              placeholder="Task title..."
+              aria-label="Task title" placeholder="Task title..."
             />
           </div>
           <button className="modal-close" onClick={onClose}>✕</button>
@@ -118,13 +131,14 @@ export function TaskDetailModal({ taskId, isOpen, onClose }: TaskDetailModalProp
           {/* Status & Priority Row */}
           <div className="grid grid-cols-2 gap-4 mb-6">
             <div><label className="text-caption block mb-2">Life Area</label><select className="select w-full" value={editedTask.areaId || 'area-personal'} onChange={e=>updateTask({areaId:e.target.value})}>{areas.map(a=><option key={a.id} value={a.id}>{a.icon} {a.name}</option>)}</select></div>
-            <div><label className="text-caption block mb-2">Scheduled Time</label><input className="input" type="datetime-local" value={editedTask.scheduledStartAt ? new Date(editedTask.scheduledStartAt-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16):''} onChange={e=>updateTask({scheduledStartAt:e.target.value?new Date(e.target.value).getTime():null})}/></div>
+            <div><label className="text-caption block mb-2">Scheduled Time</label><input className="input" type="datetime-local" value={editedTask.scheduledStartAt ? toLocalDateTime(editedTask.scheduledStartAt):''} onChange={e=>updateTask({scheduledStartAt:e.target.value?new Date(e.target.value).getTime():null})}/></div>
           </div>
           <div className="grid grid-cols-2 gap-4 mb-6">
             <div>
               <label className="text-caption block mb-2">Status</label>
               <select
                 className="select w-full"
+                aria-label="Task status"
                 value={editedTask.status || 'not-started'}
                 onChange={e => changeStatus(e.target.value as NonNullable<Task['status']>)}
               >
@@ -147,12 +161,17 @@ export function TaskDetailModal({ taskId, isOpen, onClose }: TaskDetailModalProp
             </div>
           </div>
 
+          <div className="grid grid-cols-2 gap-4 mb-6">
+            <label className="field-label">Scheduled end<input className="input" type="datetime-local" value={editedTask.scheduledEndAt ? toLocalDateTime(editedTask.scheduledEndAt) : ''} min={editedTask.scheduledStartAt ? toLocalDateTime(editedTask.scheduledStartAt) : undefined} onChange={e => updateTask({scheduledEndAt:e.target.value ? new Date(e.target.value).getTime() : null})}/></label>
+            {stages.length > 0 && <label className="field-label">Custom stage<select className="select" value={task.stageId ?? ''} onChange={async e => { const stage = stages.find(s => s.id === e.target.value); if (stage) { await setTaskStatus(task.id, stage.status, stage.id); if(stage.status==='done' && currentWorkspaceId) await setTaskCompleted(task.id,currentWorkspaceId,true) } }}><option value="">Default status</option>{stages.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select></label>}
+          </div>
           {/* List & Assignee Row */}
           <div className="grid grid-cols-2 gap-4 mb-6">
             <div>
               <label className="text-caption block mb-2">List</label>
               <select
                 className="select w-full"
+                aria-label="Task list"
                 value={editedTask.listId || ''}
                 onChange={e => updateTask({ listId: e.target.value })}
               >
@@ -180,7 +199,7 @@ export function TaskDetailModal({ taskId, isOpen, onClose }: TaskDetailModalProp
               <input
                 type="date"
                 className="input"
-                value={editedTask.dueAt ? new Date(editedTask.dueAt).toISOString().slice(0, 10) : ''}
+                value={editedTask.dueAt ? localDate(new Date(editedTask.dueAt)) : ''}
                 onChange={e => updateTask({
                   dueAt: e.target.value ? new Date(e.target.value + 'T00:00:00').getTime() : undefined
                 })}
@@ -247,6 +266,9 @@ export function TaskDetailModal({ taskId, isOpen, onClose }: TaskDetailModalProp
             </div>
           </div>
 
+          {error && <p role="alert">{error}</p>}
+          <section className="mb-6"><h3>Subtasks</h3>{children.map(child => <div className="planner-row" key={child.id}><input type="checkbox" aria-label={`Complete ${child.title}`} checked={child.status === 'done'} onChange={e => currentWorkspaceId && void setTaskCompleted(child.id,currentWorkspaceId,e.target.checked)}/><button className="text-button" onClick={() => openAtlasItem('task',child.id)}>{child.title}</button></div>)}<form className="planner-toolbar" onSubmit={async e => {e.preventDefault();if(currentWorkspaceId && subtaskTitle.trim()){await createTask(currentWorkspaceId,subtaskTitle,{listId:task.listId,parentId:task.id,areaId:task.areaId});setSubtaskTitle('')}}}><input className="input" aria-label="New subtask" placeholder="A smaller next step…" value={subtaskTitle} onChange={e => setSubtaskTitle(e.target.value)} required/><button className="btn btn-secondary">Add subtask</button></form></section>
+          {currentList?.projectId && <button className="link-chip" onClick={() => openAtlasItem('project',currentList.projectId!)}>Open project ↗</button>}
           {currentList&&<RelatedMindMaps workspaceId={currentList.workspaceId} type="task" itemId={task.id}/>}
 
           {/* Metadata */}

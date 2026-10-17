@@ -1,4 +1,6 @@
 import './index.css'
+import './planner.css'
+import { ensurePlanner } from './lib/planner'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import AreaFilter from './components/AreaFilter'
 import { db } from './lib/db'
@@ -6,11 +8,16 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ensureLifeHub } from './lib/lifeBootstrap'
 import { AreaSelectionProvider } from './lib/areaSelection'
 import type { Command } from './components/CommandMenu'
-import { emitCreateTable, emitCreateTaskList, emitOpenQuickPalette } from './lib/events'
+import { emitCreateTable, emitCreateTaskList } from './lib/events'
 import type { SearchResult } from './lib/search'
 import { openAtlasItem } from './lib/navigation'
 import { createMindMapForTemplate } from './lib/mindmapCreation'
 
+const ProjectsPage = lazy(() => import('./features/planner/ProjectsPage'))
+const InboxPage = lazy(() => import('./features/planner/InboxPage'))
+const JournalPage = lazy(() => import('./features/planner/JournalPage'))
+const Categories = lazy(() => import('./features/planner/PlannerShared').then(m => ({default: m.Categories})))
+const FocusRuntime = lazy(() => import('./features/focus/FocusClock').then(m => ({default:m.FocusRuntime})))
 const MindMapsPage = lazy(() => import('./features/boards/MindMapsPage'))
 const TasksPage = lazy(() => import('./features/tasks/TasksPage'))
 const TablesView = lazy(() => import('./features/tables/TablesView'))
@@ -32,7 +39,7 @@ const SettingsModal = lazy(() => import('./components/SettingsModal').then(modul
 const PomodoroTimer = lazy(() => import('./components/PomodoroTimer').then(module => ({default:module.PomodoroTimer})))
 const RewardToast = lazy(() => import('./components/RewardToast'))
 
-type Route = 'dashboard' | 'overview' | 'mind' | 'tables' | 'tasks' | 'graph' | 'templates' | 'notes' | 'calendar' | 'focus' | 'habits' | 'goals' | 'gantt' | 'gallery' | 'docs'
+type Route = 'projects' | 'inbox' | 'journal' | 'categories' | 'dashboard' | 'overview' | 'mind' | 'tables' | 'tasks' | 'graph' | 'templates' | 'notes' | 'calendar' | 'focus' | 'habits' | 'goals' | 'gantt' | 'gallery' | 'docs'
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -41,51 +48,36 @@ type InstallPromptEvent = Event & {
 
 // Navigation sections for sidebar
 const navSections = [
-  {
-    id: 'workspace',
-    title: 'Workspace',
-    items: [
-      { id: 'dashboard', label: 'Dashboard', icon: '🏠' },
-      { id: 'overview', label: 'Overview', icon: '◫' },
-      { id: 'mind', label: 'Mind Maps', icon: '🧠' },
-      { id: 'tasks', label: 'Tasks', icon: '✓' },
-      { id: 'tables', label: 'Tables', icon: '📊' },
-      { id: 'docs', label: 'Docs', icon: '📄' },
-    ],
-  },
-  {
-    id: 'productivity',
-    title: 'Productivity',
-    items: [
-      { id: 'focus', label: 'Focus Timer', icon: '🍅' },
-      { id: 'habits', label: 'Habits', icon: '🔥' },
-      { id: 'goals', label: 'Goals', icon: '🎯' },
-    ],
-  },
-  {
-    id: 'planning',
-    title: 'Planning',
-    items: [
-      { id: 'calendar', label: 'Calendar', icon: '📅' },
-      { id: 'gantt', label: 'Timeline', icon: '📈' },
-      { id: 'notes', label: 'Notes', icon: '📝' },
-    ],
-  },
-  {
-    id: 'explore',
-    title: 'Explore',
-    items: [
-      { id: 'graph', label: 'Graph View', icon: '🔗' },
-      { id: 'gallery', label: 'Gallery', icon: '🖼️' },
-      { id: 'templates', label: 'Templates', icon: '📋' },
-    ],
-  },
+  { id: 'daily', title: 'YOUR WORKSPACE', items: [
+    { id: 'dashboard', label: 'Today', icon: '◉' },
+    { id: 'inbox', label: 'Inbox & Ideas', icon: '▱' },
+    { id: 'projects', label: 'Projects', icon: '◫' },
+    { id: 'tasks', label: 'Tasks', icon: '✓' },
+    { id: 'calendar', label: 'Calendar', icon: '▦' },
+    { id: 'journal', label: 'Journal', icon: '☾' },
+    { id: 'focus', label: 'Focus', icon: '◷' },
+    { id: 'mind', label: 'Boards', icon: '⌘' },
+  ]},
+  { id: 'library', title: 'LIBRARY', items: [
+    { id: 'notes', label: 'Notes', icon: '▤' }, { id: 'docs', label: 'Documents', icon: '▧' },
+    { id: 'habits', label: 'Habits', icon: '↻' }, { id: 'goals', label: 'Goals', icon: '◎' },
+    { id: 'tables', label: 'Tables', icon: '▦' }, { id: 'graph', label: 'Connections', icon: '⌁' },
+    { id: 'gantt', label: 'Timeline', icon: '↔' }, { id: 'gallery', label: 'Gallery', icon: '▣' },
+    { id: 'templates', label: 'Templates', icon: '▥' }, { id: 'overview', label: 'Overview', icon: '◫' },
+  ]},
 ]
 
 function App() {
   const workspaceId = 'default-ws'
 
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 760)
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 760px)')
+    const resize = () => setSidebarOpen(!media.matches)
+    media.addEventListener('change', resize)
+    return () => media.removeEventListener('change', resize)
+  }, [])
+  const [libraryOpen, setLibraryOpen] = useState(false)
   const [cmdOpen, setCmdOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -94,7 +86,7 @@ function App() {
   const [rewardsReady,setRewardsReady]=useState(false)
   const [selectedAreas, setSelectedAreas] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('atlas-area-filter') || '[]') } catch { return [] } })
   const areas = useLiveQuery(() => db.areas.where('workspaceId').equals(workspaceId).sortBy('sort'), [workspaceId], [])
-  useEffect(() => { void ensureLifeHub(workspaceId) }, [workspaceId])
+  useEffect(() => { void ensureLifeHub(workspaceId).then(() => ensurePlanner(workspaceId)) }, [workspaceId])
   useEffect(() => { localStorage.setItem('atlas-area-filter', JSON.stringify(selectedAreas)) }, [selectedAreas])
   useEffect(()=>{const id=window.setTimeout(()=>setRewardsReady(true),1200);return()=>window.clearTimeout(id)},[])
   useEffect(() => {
@@ -107,6 +99,7 @@ function App() {
   }, [])
   const [route, setRoute] = useState<Route>(() => {
     const hash = (window.location.hash || '').replace(/^#\/?/, '')
+    for (const name of ['inbox', 'projects', 'journal', 'categories'] as const) if (hash.startsWith(name)) return name
     if (hash.startsWith('tables')) return 'tables'
     if (hash.startsWith('tasks')) return 'tasks'
     if (hash.startsWith('graph')) return 'graph'
@@ -126,12 +119,17 @@ function App() {
 
   const navigate = (to: Route) => {
     window.location.hash = `/${to}`
+    if (window.innerWidth <= 760) setSidebarOpen(false)
   }
 
   useEffect(() => {
     const onHash = () => {
       const hash = (window.location.hash || '').replace(/^#\/?/, '')
-      if (hash.startsWith('tables')) setRoute('tables')
+      if (hash.startsWith('inbox')) setRoute('inbox')
+      else if (hash.startsWith('projects')) setRoute('projects')
+      else if (hash.startsWith('journal')) setRoute('journal')
+      else if (hash.startsWith('categories')) setRoute('categories')
+      else if (hash.startsWith('tables')) setRoute('tables')
       else if (hash.startsWith('tasks')) setRoute('tasks')
       else if (hash.startsWith('graph')) setRoute('graph')
       else if (hash.startsWith('mind')) setRoute('mind')
@@ -180,7 +178,7 @@ function App() {
       localStorage.setItem('atlas-active-board', result.boardId)
       if(result.nodeId) localStorage.setItem('atlas-focus-mind-node',result.nodeId)
       navigate('mind')
-      if(result.nodeId) setTimeout(()=>window.dispatchEvent(new CustomEvent('atlas-focus-mind-node',{detail:{boardId:result.boardId,nodeId:result.nodeId}})),150)
+      setTimeout(()=>window.dispatchEvent(new CustomEvent('atlas-focus-mind-node',{detail:{boardId:result.boardId,nodeId:result.nodeId}})),150)
       return
     }
     if (result.type === 'task' || result.type === 'list') {
@@ -188,7 +186,7 @@ function App() {
       if (result.type === 'task' && result.itemId) openAtlasItem('task',result.itemId)
       return
     }
-    if(result.itemId&&(result.type==='event'||result.type==='goal'||result.type==='note'||result.type==='doc')){openAtlasItem(result.type,result.itemId);return}
+    if(result.itemId&&(result.type==='event'||result.type==='goal'||result.type==='note'||result.type==='doc'||result.type==='project'||result.type==='idea'||result.type==='journal')){openAtlasItem(result.type,result.itemId);return}
     const routes: Partial<Record<SearchResult['type'], Route>> = {habit:'habits'}
     const target=routes[result.type]
     if(target) navigate(target)
@@ -205,7 +203,10 @@ function App() {
   }
 
   const commands: Command[] = [
-    { id: 'nav-dashboard', label: 'Go to Dashboard', hint: 'G D', run: () => navigate('dashboard') },
+    { id: 'nav-inbox', label: 'Capture an idea', run: () => navigate('inbox') },
+    { id: 'nav-projects', label: 'Go to Projects', run: () => navigate('projects') },
+    { id: 'nav-journal', label: 'Open your Journal', run: () => navigate('journal') },
+    { id: 'nav-dashboard', label: 'Go to Today', hint: 'G D', run: () => navigate('dashboard') },
     { id: 'nav-overview', label: 'Go to Overview', run: () => navigate('overview') },
     { id: 'nav-mind', label: 'Go to Mind Map', hint: 'G M', run: () => navigate('mind') },
     { id: 'nav-tables', label: 'Go to Tables', hint: 'G T', run: () => navigate('tables') },
@@ -221,7 +222,7 @@ function App() {
     { id: 'nav-templates', label: 'Go to Templates', run: () => navigate('templates') },
     { id: 'nav-graph', label: 'Go to Graph View', hint: 'G G', run: () => navigate('graph') },
     { id: 'start-pomodoro', label: 'Start Focus Timer', hint: 'F', run: () => setPomodoroOpen(true) },
-    { id: 'quick', label: 'Open Quick Create', hint: 'Q', run: () => emitOpenQuickPalette() },
+    { id: 'quick', label: 'Open Quick Create', hint: 'Q', run: () => navigate('inbox') },
     { id: 'new-table', label: 'New Table', run: () => emitCreateTable() },
     { id: 'new-task-list', label: 'New Task List', run: () => emitCreateTaskList() },
     { id: 'settings', label: 'Open Settings / Data', hint: 'Cmd+,', run: () => setSettingsOpen(true) },
@@ -230,6 +231,10 @@ function App() {
 
   const getPageTitle = () => {
     switch (route) {
+      case 'projects': return 'Projects'
+      case 'inbox': return 'Inbox & Ideas'
+      case 'journal': return 'Journal'
+      case 'categories': return 'Categories'
       case 'dashboard':
         return 'Today'
       case 'overview':
@@ -237,7 +242,7 @@ function App() {
       case 'mind':
         return 'Mind Map'
       case 'tasks':
-        return 'Tasks & Projects'
+        return 'Tasks'
       case 'tables':
         return 'Tables'
       case 'graph':
@@ -271,7 +276,9 @@ function App() {
     <AreaSelectionProvider selected={selectedAreas}><div className="app-shell">
       {/* Sidebar */}
       <aside
-        className="sidebar"
+        className={`sidebar ${sidebarOpen ? 'open' : ''}`}
+        aria-hidden={!sidebarOpen}
+        inert={!sidebarOpen}
         style={{
           width: sidebarOpen ? 'var(--sidebar-width)' : '0',
           minWidth: sidebarOpen ? 'var(--sidebar-width)' : '0',
@@ -282,15 +289,15 @@ function App() {
         <div className="sidebar-header">
           <div className="sidebar-brand" onClick={() => navigate('dashboard')} style={{ cursor: 'pointer' }}>
             <div className="sidebar-brand-icon">AH</div>
-            <span>Atlas Home</span>
+            <span>atlas<span className="brand-caption">a little space for everything</span></span>
           </div>
         </div>
 
         <nav className="sidebar-nav">
           {navSections.map(section => (
             <div key={section.id} className="sidebar-section">
-              <div className="sidebar-section-title">{section.title}</div>
-              {section.items.map(item => (
+              <div className="sidebar-section-title">{section.id === 'library' ? <button aria-expanded={libraryOpen} onClick={() => setLibraryOpen(!libraryOpen)}>LIBRARY {libraryOpen ? '−' : '+'}</button> : section.title}</div>
+              {(section.id !== 'library' || libraryOpen) && section.items.map(item => (
                 <button
                   key={item.id}
                   className={`sidebar-item ${route === item.id ? 'active' : ''}`}
@@ -304,8 +311,11 @@ function App() {
           ))}
 
           <div className="sidebar-section">
-            <div className="sidebar-section-title">Quick Actions</div>
-            <button className="sidebar-item" onClick={() => emitOpenQuickPalette()}>
+            <div className="sidebar-section-title">CATEGORIES</div>
+            {areas.filter(a => !a.archived).map(a => <button key={a.id} className={`sidebar-item ${selectedAreas.includes(a.id) ? 'active' : ''}`} onClick={() => setSelectedAreas(selectedAreas.includes(a.id) ? selectedAreas.filter(id => id !== a.id) : [...selectedAreas, a.id])}><span className="category-dot" style={{background: a.color}}/><span>{a.name}</span></button>)}
+            <button className="sidebar-item" onClick={() => navigate('categories')}>＋ Manage categories</button>
+            <div className="sidebar-section-title">QUICK ACTIONS</div>
+            <button className="sidebar-item" onClick={() => navigate('inbox')}>
               <span className="sidebar-item-icon">⚡</span>
               <span>Quick Create</span>
             </button>
@@ -325,6 +335,7 @@ function App() {
         </div>
       </aside>
 
+      {sidebarOpen && <button className="sidebar-scrim" aria-label="Close navigation" onClick={() => setSidebarOpen(false)}/>}
       {/* Main Content */}
       <div className="main-content">
         {/* Header - only shown for non-mind map views */}
@@ -393,6 +404,10 @@ function App() {
 
         {/* Main Body */}
         <Suspense fallback={<div className="page-loading"><span>Loading your workspace…</span></div>}><main className="main-body">
+          {route === 'inbox' && <InboxPage workspaceId={workspaceId}/>}
+          {route === 'projects' && <ProjectsPage workspaceId={workspaceId}/>}
+          {route === 'journal' && <JournalPage workspaceId={workspaceId}/>}
+          {route === 'categories' && <Categories workspaceId={workspaceId}/>}
           {route === 'dashboard' && (
             <TodayPage workspaceId={workspaceId} selectedAreas={selectedAreas} onNavigate={r => navigate(r as Route)} />
           )}
@@ -501,6 +516,7 @@ function App() {
       </div>
 
       <Suspense fallback={null}>
+        <FocusRuntime workspaceId={workspaceId}/>
         {cmdOpen&&<CommandMenu open onClose={() => setCmdOpen(false)} commands={commands} />}
         {searchOpen&&<SearchDialog isOpen onClose={() => setSearchOpen(false)} onSelectResult={handleSearchResult} />}
         {settingsOpen&&<SettingsModal isOpen onClose={() => setSettingsOpen(false)} />}

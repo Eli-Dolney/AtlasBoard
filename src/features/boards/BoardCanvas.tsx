@@ -1,3 +1,4 @@
+import { workspaceTasks } from '../../lib/planner'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ReactFlow,
@@ -280,9 +281,10 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
         
         // Save the new board immediately
         await db.boards.put({
+          ...rec,
           id: boardId,
           workspaceId,
-          title: 'Untitled Board',
+          title: rec?.title ?? 'Untitled Board',
           data: JSON.stringify({ nodes: [defaultNode], edges: [] }),
           updatedAt: Date.now(),
           areaId,
@@ -306,16 +308,14 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
     () =>
       debounce(async (n: Node[], e: Edge[]) => {
     const payload = JSON.stringify({ nodes: n, edges: e })
-    await db.boards.put({
-      id: boardId,
-      workspaceId,
+    await db.boards.update(boardId, {
       title,
       data: payload,
       updatedAt: Date.now(),
       areaId,
     })
       }, 500),
-    [areaId, boardId, workspaceId, title]
+    [areaId, boardId, title]
   )
 
   useEffect(() => {
@@ -348,9 +348,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
       if (!loadedRef.current) return
       // Immediately save current state on unmount (bypass debounce)
       const payload = JSON.stringify({ nodes: nodesRef.current, edges: edgesRef.current })
-      db.boards.put({
-        id: boardId,
-        workspaceId,
+      db.boards.update(boardId, {
         title: titleRef.current,
         data: payload,
         updatedAt: Date.now(),
@@ -389,7 +387,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
   }, [createNode, setNodes])
 
   const selectedNode = useMemo(() => nodes.find(n => n.selected), [nodes])
-  const linkableTasks=useLiveQuery(()=>db.tasks.toArray(),[],[])
+  const linkableTasks=useLiveQuery(()=>workspaceTasks(workspaceId),[workspaceId],[])
   const linkableEvents=useLiveQuery(()=>db.calendarEvents.where('workspaceId').equals(workspaceId).toArray(),[workspaceId],[])
   const linkableNotes=useLiveQuery(()=>db.notes.where('workspaceId').equals(workspaceId).toArray(),[workspaceId],[])
   const linkableDocs=useLiveQuery(()=>db.docs.where('workspaceId').equals(workspaceId).toArray(),[workspaceId],[])
@@ -474,40 +472,20 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
     }
   }, [createNode, edges.length, findIncomingEdge, selectedNode, setEdges, setNodes])
 
-  const handleSearchResult = useCallback(
-    async (result: SearchResult) => {
-      switch (result.type) {
-        case 'board':
-          if (result.boardId) {
-            // Switch to the board
-            window.location.hash = `#board-${result.boardId}`
-          }
-          break
-        case 'node':
-          if (result.boardId && result.nodeId) {
-            // Switch to the board and focus the node
-            window.location.hash = `#board-${result.boardId}`
-            // Focus the node after navigation
-            setTimeout(() => {
-              const nodeElement = document.querySelector(`[data-id="${result.nodeId}"]`)
-              if (nodeElement) {
-                ;(nodeElement as HTMLElement).focus?.()
-              }
-            }, 100)
-          }
-          break
-        case 'task':
-          // Open task view
-          onOpenTools?.('kanban')
-          break
-        case 'list':
-          // Open task view
-          onOpenTools?.('kanban')
-          break
-      }
-    },
-    [onOpenTools]
-  )
+  const handleSearchResult = useCallback((result: SearchResult) => {
+    if ((result.type === 'board' || result.type === 'node') && result.boardId) {
+      localStorage.setItem('atlas-active-board', result.boardId)
+      if (result.nodeId) localStorage.setItem('atlas-focus-mind-node', result.nodeId)
+      window.dispatchEvent(new CustomEvent('atlas-focus-mind-node', {detail: {boardId:result.boardId, nodeId:result.nodeId}}))
+      return
+    }
+    if (result.itemId && (result.type === 'task' || result.type === 'event' || result.type === 'note' || result.type === 'doc' || result.type === 'goal' || result.type === 'project' || result.type === 'idea' || result.type === 'journal')) {
+      openAtlasItem(result.type, result.itemId)
+      return
+    }
+    if (result.type === 'list') { if (result.listId) localStorage.setItem('atlas-active-list', result.listId); onOpenTools?.('kanban') }
+    if (result.type === 'habit') window.location.hash = '/habits'
+  }, [onOpenTools])
 
   const attachNodeToSelection = useCallback(
     (type: 'note' | 'checklist', data: NodeData) => {
@@ -751,7 +729,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
     const listTitle = (selectedNode.data as NodeData)?.label || 'New List'
 		const sort = Date.now()
 		const listId = `l_${Date.now()}`
-		await db.lists.put({ id: listId, workspaceId, title: listTitle, sort })
+		await db.lists.put({ id: listId, workspaceId, title: listTitle, sort, projectId:(await db.boards.get(boardId))?.projectId })
 		let idx = 1
 		for (const child of children) {
       const title = (child.data as NodeData)?.label || 'New Task'
@@ -760,12 +738,13 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
         listId,
         title,
         sort: idx,
+        nodeId:child.id, nodeBoardId:boardId, areaId,
         status: 'not-started',
       })
 		}
 		onOpenTools?.('kanban')
 		alert(`Created ${children.length} tasks in list "${listTitle}"`)
-	}, [getChildren, onOpenTools, selectedNode, workspaceId])
+	}, [areaId, boardId, getChildren, onOpenTools, selectedNode, workspaceId])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1534,8 +1513,8 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
         <div className="brand">
           <span>Atlas Boards</span>
         </div>
-        <div className="flex-1 px-4">
-          <input className="title-input" value={title} onChange={e => setTitle(e.target.value)} />
+        <div className="flex-1 px-4" style={{minWidth:180}}>
+          <input aria-label="Board title" className="title-input" value={title} onChange={e => setTitle(e.target.value)} />
         </div>
         <div className="toolbar-group">
           {/* Dropdown: Insert */}
@@ -2300,7 +2279,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
 
       {/* Right inspector - persistent even without selection */}
       <div
-        className={`absolute right-3 top-1/2 z-50 w-72 -translate-y-1/2 rounded-md border border-slate-200 bg-white p-3 shadow ${showUI ? '' : 'hidden'}`}
+        className={`board-inspector absolute right-3 top-1/2 z-50 w-72 -translate-y-1/2 rounded-md border border-slate-200 bg-white p-3 shadow ${showUI ? '' : 'hidden'}`}
       >
         <div className="mb-2 text-sm font-medium">Inspector</div>
         {selectedNode ? (
@@ -2424,9 +2403,10 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
                 openAtlasItem('task',existing.id)
                 return
               }
-              const listId = (await db.lists.toArray())[0]?.id ?? `l_${Date.now()}`
+              const board = await db.boards.get(boardId)
+              const listId = (await db.lists.where('workspaceId').equals(workspaceId).toArray()).find(l => l.projectId === board?.projectId)?.id ?? `l_${Date.now()}`
                   if (!(await db.lists.get(listId)))
-                    await db.lists.put({ id: listId, workspaceId, title: 'General', sort: 1 })
+                    await db.lists.put({ id: listId, workspaceId, title: 'General', sort: 1, projectId:board?.projectId })
                   const task: Task = {
                     id: `t_${Date.now()}`,
                     listId,
@@ -2903,6 +2883,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
 
       {/* Global Search Dialog */}
       <SearchDialog
+        workspaceId={workspaceId}
         isOpen={showSearch}
         onClose={() => setShowSearch(false)}
         onSelectResult={handleSearchResult}

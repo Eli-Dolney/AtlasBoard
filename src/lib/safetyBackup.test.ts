@@ -2,6 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from './db'
 import { createSafetyBackup, getSafetyBackupMeta, restoreLatestSafetyBackup } from './safetyBackup'
 
+vi.mock('dexie-export-import', async importOriginal => ({
+  ...await importOriginal<typeof import('dexie-export-import')>(),
+  peakImportFile: vi.fn(async () => ({ data: { databaseVersion: 10 } })),
+}))
+
 describe('safety backups', () => {
   const responses = new Map<string, Response>()
 
@@ -36,7 +41,7 @@ describe('safety backups', () => {
     const restoredBlob = importSpy.mock.calls[0][0]
     expect(await restoredBlob.text()).toBe('rescue')
     expect(importSpy).toHaveBeenCalledWith(restoredBlob, {
-      clearTablesBeforeImport: true,
+      acceptVersionDiff: true,
       overwriteValues: true,
     })
     expect(responses.size).toBe(1)

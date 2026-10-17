@@ -21,6 +21,7 @@ export type BoardRecord = {
   data: string // JSON string of React Flow graph
   updatedAt: number
   areaId?: string
+  projectId?: string
 }
 
 export type TaskList = {
@@ -28,11 +29,14 @@ export type TaskList = {
   workspaceId: string
   title: string
   sort: number
+  projectId?: string
+  areaId?: string
 }
 
 export type Task = {
   id: string
   listId: string
+  stageId?: string
   title: string
   description?: string
   status?: 'not-started' | 'in-progress' | 'blocked' | 'done'
@@ -99,10 +103,15 @@ export type Note = {
   createdAt: number
   updatedAt: number
   areaId?: string
+  projectId?: string
 }
 
 // Focus/Pomodoro
 export type FocusSession = {
+  outcome?: 'completed' | 'partial'
+  startedAt?: number
+  taskTitle?: string
+  areaId?: string
   id: string
   workspaceId: string
   taskId?: string
@@ -177,7 +186,25 @@ export type Doc = {
   areaId?: string
 }
 
+export type Project = { id: string; workspaceId: string; title: string; description: string; areaId?: string; tags: string[]; status: 'idea' | 'active' | 'paused' | 'completed'; archived?: boolean; createdAt: number; updatedAt: number }
+export type Idea = { id: string; workspaceId: string; title: string; content: string; areaId?: string; tags: string[]; linkedTaskId?: string; linkedProjectId?: string; createdAt: number; updatedAt: number }
+export type Journal = { id: string; workspaceId: string; title: string; createdAt: number }
+export type JournalTemplate = { id: string; workspaceId: string; title: string; content: string; updatedAt: number }
+export type JournalEntry = { id: string; workspaceId: string; journalId: string; date: string; title: string; content: string; areaId?: string; tags: string[]; templateId?: string; linkedTaskIds: string[]; linkedIdeaIds: string[]; createdAt: number; updatedAt: number }
+export type DailyPlan = { id: string; workspaceId: string; date: string; taskIds: string[]; updatedAt: number }
+export type TaskStage = { id: string; listId: string; title: string; status: NonNullable<Task['status']>; sort: number }
+
+export type FocusTimerState = { id: string; workspaceId: string; sessionId: string; mode: 'work' | 'break'; durationMinutes: number; remainingMs: number; deadline?: number; startedAt?: number; taskId?: string; workMinutes: number; breakMinutes: number; dailyGoalMinutes: number; lastMessage?: string }
+
 export class AtlasDB extends Dexie {
+  focusTimers!: Table<FocusTimerState, string>
+  projects!: Table<Project, string>
+  ideas!: Table<Idea, string>
+  journals!: Table<Journal, string>
+  journalTemplates!: Table<JournalTemplate, string>
+  journalEntries!: Table<JournalEntry, string>
+  dailyPlans!: Table<DailyPlan, string>
+  taskStages!: Table<TaskStage, string>
   workspaces!: Table<Workspace, string>
   boards!: Table<BoardRecord, string>
   lists!: Table<TaskList, string>
@@ -285,6 +312,28 @@ export class AtlasDB extends Dexie {
       notes: 'id, workspaceId, areaId, createdAt, updatedAt', focusSessions: 'id, workspaceId, completedAt, type', habits: 'id, workspaceId, areaId, createdAt', habitLogs: 'id, habitId, date', goals: 'id, workspaceId, areaId, status, createdAt', milestones: 'id, goalId, sort', docs: 'id, workspaceId, areaId, parentId, createdAt, updatedAt',
       areas: 'id, workspaceId, sort, archived', calendarEvents: 'id, workspaceId, areaId, startAt, endAt', playerProfiles: 'id, workspaceId', rewardActivities: 'id, workspaceId, &sourceKey, createdAt', achievementProgress: 'id, workspaceId, achievementId'
     })
+
+    this.version(10).stores({
+      focusTimers: 'id, workspaceId',
+      projects: 'id, workspaceId, areaId, status, updatedAt',
+      ideas: 'id, workspaceId, areaId, updatedAt',
+      journals: 'id, workspaceId',
+      journalTemplates: 'id, workspaceId',
+      journalEntries: 'id, workspaceId, journalId, date, updatedAt',
+      dailyPlans: 'id, &[workspaceId+date], workspaceId, date',
+      taskStages: 'id, listId, sort',
+      lists: 'id, workspaceId, projectId, sort',
+      boards: 'id, workspaceId, areaId, projectId, updatedAt',
+      notes: 'id, workspaceId, areaId, projectId, createdAt, updatedAt',
+    })
+    this.focusTimers = this.table('focusTimers')
+    this.projects = this.table('projects')
+    this.ideas = this.table('ideas')
+    this.journals = this.table('journals')
+    this.journalTemplates = this.table('journalTemplates')
+    this.journalEntries = this.table('journalEntries')
+    this.dailyPlans = this.table('dailyPlans')
+    this.taskStages = this.table('taskStages')
 
     // Bind typed properties to actual stores
     this.workspaces = this.table('workspaces')

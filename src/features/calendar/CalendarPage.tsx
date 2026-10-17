@@ -1,3 +1,5 @@
+import { workspaceTasks } from '../../lib/planner'
+import { taskCalendarEntries, type CalendarTask } from '../../lib/plannerCalendar'
 import { useState, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Task } from '../../lib/db'
@@ -13,7 +15,7 @@ interface CalendarPageProps {
 }
 
 type CalendarView = 'month' | 'week' | 'day' | 'agenda'
-type DragItem = { type:'task'|'event'; id:string; occurrenceStart?:number }
+type DragItem = { type:'task'|'event'; id:string; occurrenceStart?:number; taskKind?:'deadline'|'work' }
 
 export default function CalendarPage({ workspaceId, selectedAreas = [] }: CalendarPageProps) {
   const [cursor, setCursor] = useState(new Date())
@@ -22,7 +24,7 @@ export default function CalendarPage({ workspaceId, selectedAreas = [] }: Calend
   const [selectedEventId, setSelectedEventId] = useAtlasItemSelection('event')
   const [draftEventDate, setDraftEventDate] = useState<Date | null>(null)
 
-  const allTasks = useLiveQuery(() => db.tasks.toArray(), [], [])
+  const allTasks = useLiveQuery(() => workspaceTasks(workspaceId), [workspaceId], [])
   const tasks = allTasks.filter(t => inSelectedAreas(t.areaId, selectedAreas))
   const allEvents = useLiveQuery(() => db.calendarEvents.where('workspaceId').equals(workspaceId).toArray(), [workspaceId], [])
   const events = allEvents.filter(e => inSelectedAreas(e.areaId, selectedAreas))
@@ -55,9 +57,9 @@ export default function CalendarPage({ workspaceId, selectedAreas = [] }: Calend
 
   // Tasks grouped by day
   const tasksByDay = useMemo(() => {
-    const m: Record<string, Task[]> = {}
-    for (const t of tasks) {
-      const scheduled=t.scheduledStartAt??t.dueAt
+    const m: Record<string, CalendarTask[]> = {}
+    for (const t of taskCalendarEntries(tasks)) {
+      const scheduled=t.occurrenceAt
       if (!scheduled) continue
       const key = new Date(scheduled).toDateString()
       if (!m[key]) m[key] = []
@@ -93,10 +95,11 @@ export default function CalendarPage({ workspaceId, selectedAreas = [] }: Calend
     const raw=event.dataTransfer.getData('application/x-atlas-item');if(!raw)return
     const item=JSON.parse(raw) as DragItem
     if(item.type==='task'){
-      const task=await db.tasks.get(item.id);if(!task)return
+      const task=tasks.find(t=>t.id===item.id);if(!task)return
+      if(item.taskKind==='deadline'){await db.tasks.update(task.id,{dueAt:moveTimestampToDate(task.dueAt??date.getTime(),date,hour)});return}
       const original=task.scheduledStartAt??task.dueAt??date.getTime(),next=moveTimestampToDate(original,date,hour)
       const duration=(task.scheduledEndAt??original+3600000)-original
-      await db.tasks.update(task.id,{scheduledStartAt:next,scheduledEndAt:next+Math.max(0,duration),dueAt:task.dueAt??next})
+      await db.tasks.update(task.id,{scheduledStartAt:next,scheduledEndAt:next+Math.max(0,duration)})
     }else{
       const calendarEvent=await db.calendarEvents.get(item.id);if(!calendarEvent)return
       const original=item.occurrenceStart??calendarEvent.startAt,next=moveTimestampToDate(original,date,hour)
@@ -151,7 +154,7 @@ export default function CalendarPage({ workspaceId, selectedAreas = [] }: Calend
 
   // Render day cell content
   const renderDayCell = (d: Date, isCompact = false) => {
-    const key = new Date(d.toISOString().slice(0, 10)).toDateString()
+    const key = d.toDateString()
     const dayTasks = tasksByDay[key] ?? []
     const dayEvents = occurrences.filter(e => e.startAt < new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime() && e.endAt > new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime())
     const inMonth = d.getMonth() === month
@@ -187,8 +190,8 @@ export default function CalendarPage({ workspaceId, selectedAreas = [] }: Calend
           {dayTasks.slice(0, isCompact ? 2 : 4).map(t => (
             <div
               draggable
-              onDragStart={drag=>startDrag(drag,{type:'task',id:t.id})}
-              key={t.id}
+              onDragStart={drag=>startDrag(drag,{type:'task',id:t.id,taskKind:t.occurrenceKind})}
+              key={t.occurrenceKey}
               className={`calendar-event ${t.status === 'done' ? 'done' : ''}`}
               style={{
                 background: statusColors[t.status || 'not-started'],
@@ -200,7 +203,7 @@ export default function CalendarPage({ workspaceId, selectedAreas = [] }: Calend
               }}
               title={t.title}
             >
-              {t.title}
+              {t.occurrenceKind==='deadline'?'◇ Due: ':'◷ Work: '}{t.title}
             </div>
           ))}
           {dayTasks.length > (isCompact ? 2 : 4) && (
@@ -215,7 +218,7 @@ export default function CalendarPage({ workspaceId, selectedAreas = [] }: Calend
 
   // Render day view (hour-by-hour)
   const renderDayView = () => {
-    const key = new Date(cursor.toISOString().slice(0, 10)).toDateString()
+    const key = cursor.toDateString()
     const dayTasks = tasksByDay[key] ?? []
     const dayStart = new Date(cursor.getFullYear(),cursor.getMonth(),cursor.getDate()).getTime()
     const dayEnd = new Date(cursor.getFullYear(),cursor.getMonth(),cursor.getDate()+1).getTime()
@@ -246,15 +249,15 @@ export default function CalendarPage({ workspaceId, selectedAreas = [] }: Calend
                 {dayEvents.filter(e=>!e.allDay&&new Date(e.startAt).getHours()===hour).map(e=><div draggable onDragStart={drag=>startDrag(drag,{type:'event',id:e.sourceEventId,occurrenceStart:e.startAt})} key={e.occurrenceId} className={`calendar-hour-event ${conflictIds.has(e.occurrenceId)?'calendar-conflict':''}`} style={{background:e.color||areas.find(a=>a.id===e.areaId)?.color}} onClick={()=>setSelectedEventId(e.sourceEventId)}>◷ {e.title}{conflictIds.has(e.occurrenceId)?' ⚠':''}</div>)}
                 {dayTasks
                   .filter(t => {
-                    if (!t.dueAt) return false
-                    const taskHour = new Date(t.dueAt).getHours()
+                    if (t.occurrenceKind !== 'work') return false
+                    const taskHour = new Date(t.occurrenceAt).getHours()
                     return taskHour === hour
                   })
                   .map(t => (
                     <div
                       draggable
-                      onDragStart={drag=>startDrag(drag,{type:'task',id:t.id})}
-                      key={t.id}
+                      onDragStart={drag=>startDrag(drag,{type:'task',id:t.id,taskKind:t.occurrenceKind})}
+                      key={t.occurrenceKey}
                       className="calendar-hour-event"
                       style={{
                         background: statusColors[t.status || 'not-started'],
@@ -273,12 +276,12 @@ export default function CalendarPage({ workspaceId, selectedAreas = [] }: Calend
         {/* All day tasks */}
         {(dayTasks.length > 0 || dayEvents.some(e=>e.allDay)) && (
           <div className="calendar-all-day">
-            <h3 className="calendar-all-day-title">Tasks for this day</h3>
+            <h3 className="calendar-all-day-title">Deadlines & all-day events</h3>
             <div className="calendar-all-day-list">
               {dayEvents.filter(e=>e.allDay).map(e=><div key={e.occurrenceId} className="calendar-all-day-item" onClick={()=>setSelectedEventId(e.sourceEventId)}><div className="calendar-all-day-dot" style={{background:e.color||areas.find(a=>a.id===e.areaId)?.color}}/><span>{e.title}</span></div>)}
-              {dayTasks.map(t => (
+              {dayTasks.filter(t=>t.occurrenceKind==='deadline').map(t => (
                 <div
-                  key={t.id}
+                  key={t.occurrenceKey}
                   className="calendar-all-day-item"
                   onClick={() => setSelectedTaskId(t.id)}
                 >
@@ -292,7 +295,7 @@ export default function CalendarPage({ workspaceId, selectedAreas = [] }: Calend
                       opacity: t.status === 'done' ? 0.6 : 1,
                     }}
                   >
-                    {t.title}
+                    ◇ Due: {t.title}
                   </span>
                 </div>
               ))}
@@ -305,8 +308,8 @@ export default function CalendarPage({ workspaceId, selectedAreas = [] }: Calend
 
   const renderAgendaView=()=>{
     const rangeStart=new Date(cursor.getFullYear(),cursor.getMonth(),1).getTime(),rangeEnd=new Date(cursor.getFullYear(),cursor.getMonth()+1,1).getTime()
-    const items=[...occurrences.filter(e=>e.startAt>=rangeStart&&e.startAt<rangeEnd).map(e=>({key:e.occurrenceId,at:e.startAt,title:e.title,areaId:e.areaId,type:'event' as const,id:e.sourceEventId,occurrenceStart:e.startAt,done:false})),...tasks.filter(t=>{const at=t.scheduledStartAt??t.dueAt;return at&&at>=rangeStart&&at<rangeEnd}).map(t=>({key:t.id,at:t.scheduledStartAt??t.dueAt!,title:t.title,areaId:t.areaId,type:'task' as const,id:t.id,done:t.status==='done'}))].sort((a,b)=>a.at-b.at)
-    return <div className="calendar-agenda">{items.length===0?<div className="calendar-agenda-empty"><span>🗓️</span><h3>Your month is open</h3><p>Drag an unscheduled task onto a date, or add an event.</p></div>:items.map((item,index)=>{const previous=items[index-1],showDate=!previous||new Date(previous.at).toDateString()!==new Date(item.at).toDateString();return <div key={item.key}>{showDate&&<h3 className="agenda-date">{new Date(item.at).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h3>}<div draggable onDragStart={drag=>startDrag(drag,{type:item.type,id:item.id,occurrenceStart:'occurrenceStart' in item?item.occurrenceStart:undefined})} className={`agenda-item ${item.done?'done':''}`} onClick={()=>item.type==='task'?setSelectedTaskId(item.id):setSelectedEventId(item.id)} style={{borderLeftColor:areas.find(a=>a.id===item.areaId)?.color}}><time>{new Date(item.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</time><span>{item.type==='event'?'◷':'✓'}</span><b>{item.title}</b><small>{areas.find(a=>a.id===item.areaId)?.name}</small></div></div>})}</div>
+    const items=[...occurrences.filter(e=>e.startAt>=rangeStart&&e.startAt<rangeEnd).map(e=>({key:e.occurrenceId,at:e.startAt,title:e.title,areaId:e.areaId,type:'event' as const,id:e.sourceEventId,occurrenceStart:e.startAt,done:false})),...taskCalendarEntries(tasks).filter(t=>t.occurrenceAt>=rangeStart&&t.occurrenceAt<rangeEnd).map(t=>({key:t.occurrenceKey,at:t.occurrenceAt,title:`${t.occurrenceKind==='deadline'?'Deadline':'Work block'} · ${t.title}`,areaId:t.areaId,type:'task' as const,id:t.id,taskKind:t.occurrenceKind,done:t.status==='done'}))].sort((a,b)=>a.at-b.at)
+    return <div className="calendar-agenda">{items.length===0?<div className="calendar-agenda-empty"><span>🗓️</span><h3>Your month is open</h3><p>Drag an unscheduled task onto a date, or add an event.</p></div>:items.map((item,index)=>{const previous=items[index-1],showDate=!previous||new Date(previous.at).toDateString()!==new Date(item.at).toDateString();return <div key={item.key}>{showDate&&<h3 className="agenda-date">{new Date(item.at).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h3>}<div draggable onDragStart={drag=>startDrag(drag,{type:item.type,id:item.id,occurrenceStart:'occurrenceStart' in item?item.occurrenceStart:undefined,taskKind:'taskKind' in item?item.taskKind:undefined})} className={`agenda-item ${item.done?'done':''}`} onClick={()=>item.type==='task'?setSelectedTaskId(item.id):setSelectedEventId(item.id)} style={{borderLeftColor:areas.find(a=>a.id===item.areaId)?.color}}><time>{new Date(item.at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</time><span>{item.type==='event'?'◷':'✓'}</span><b>{item.title}</b><small>{areas.find(a=>a.id===item.areaId)?.name}</small></div></div>})}</div>
   }
 
   return (

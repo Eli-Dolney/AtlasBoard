@@ -1,3 +1,4 @@
+import { deleteLinkedItem } from '../../lib/planner'
 import { useState, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Note } from '../../lib/db'
@@ -73,7 +74,7 @@ export default function NotesPage({ workspaceId }: NotesPageProps) {
 
   const deleteNote = async (id: string) => {
     if (!window.confirm('Delete this note?')) return
-    await db.notes.delete(id)
+    await deleteLinkedItem('note', id)
     if (selectedNoteId === id) {
       setSelectedNoteId(null)
     }

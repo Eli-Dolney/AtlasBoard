@@ -20,14 +20,15 @@ const linkFields: Record<LinkableItemType,string> = {
 
 export async function findMindMapBacklinks(workspaceId:string,type:LinkableItemType,itemId:string):Promise<MindMapBacklink[]> {
   const boards=await db.boards.where('workspaceId').equals(workspaceId).toArray()
+  const linkedTask=type==='task'?await db.tasks.get(itemId):undefined
   const field=linkFields[type]
   const matches:MindMapBacklink[]=[]
   for(const board of boards){
     try{
       const data=JSON.parse(board.data) as {nodes?:Array<{id:string;data?:Record<string,unknown>}>}
       for(const node of data.nodes||[]){
-        if(node.data?.[field]===itemId){
-          matches.push({boardId:board.id,boardTitle:board.title,nodeId:node.id,nodeLabel:String(node.data.label||node.data.text||'Untitled node'),areaId:board.areaId})
+        if(node.data?.[field]===itemId || (linkedTask?.nodeBoardId===board.id && linkedTask.nodeId===node.id)){
+          matches.push({boardId:board.id,boardTitle:board.title,nodeId:node.id,nodeLabel:String(node.data?.label||node.data?.text||'Untitled node'),areaId:board.areaId})
         }
       }
     }catch{/* A malformed board must not hide backlinks from healthy maps. */}

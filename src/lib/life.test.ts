@@ -24,7 +24,7 @@ describe('life hub', () => {
     expect((await db.playerProfiles.get('player-default-ws'))?.lifetimeXp).toBe(20)
   })
   it('does not let reopening and recompleting a task farm XP', async () => {
-    await ensureLifeHub('default-ws'); await db.tasks.add({id:'t1',listId:'l1',title:'Do it',status:'not-started',sort:0})
+    await ensureLifeHub('default-ws'); await db.lists.add({id:'l1',workspaceId:'default-ws',title:'Tasks',sort:0}); await db.tasks.add({id:'t1',listId:'l1',title:'Do it',status:'not-started',sort:0})
     await setTaskCompleted('t1','default-ws',true); await setTaskCompleted('t1','default-ws',false); await setTaskCompleted('t1','default-ws',true)
     expect((await db.playerProfiles.get('player-default-ws'))?.lifetimeXp).toBe(20)
     expect(await db.rewardActivities.count()).toBe(1)

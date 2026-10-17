@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react'
 import { db } from '../lib/db'
 import { applyTheme, getStoredTheme, type ThemePreference } from '../lib/theme'
-import { createSafetyBackup, getSafetyBackupMeta, restoreLatestSafetyBackup } from '../lib/safetyBackup'
+import { createSafetyBackup, getSafetyBackupMeta, restoreLatestSafetyBackup, importWorkspaceBackup } from '../lib/safetyBackup'
 import 'dexie-export-import'
 import { useLiveQuery } from 'dexie-react-hooks'
 
@@ -52,7 +52,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
       setIsImporting(true)
       const meta = await createSafetyBackup('before-import')
       setBackupMeta(meta)
-      await db.import(file, { clearTablesBeforeImport: true, overwriteValues: true })
+      await importWorkspaceBackup(file)
       alert('Copy restored. Your rescue backup is still available in Settings.')
       window.location.reload()
     } catch (error) {

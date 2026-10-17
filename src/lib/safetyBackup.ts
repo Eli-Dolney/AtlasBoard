@@ -1,5 +1,7 @@
 import { db } from './db'
-import 'dexie-export-import'
+import { peakImportFile } from 'dexie-export-import'
+import Dexie from 'dexie'
+import { ensurePlanner } from './planner'
 
 const CACHE_NAME = 'atlas-safety-backups'
 const LATEST_BACKUP_URL = '/__atlas-safety/latest-backup.json'
@@ -61,5 +63,16 @@ export async function restoreLatestSafetyBackup() {
   // as the new undo point before restoring it.
   const rescuePoint = await response.blob()
   await createSafetyBackup('before-import')
-  await db.import(rescuePoint, { clearTablesBeforeImport: true, overwriteValues: true })
+  await importWorkspaceBackup(rescuePoint)
+}
+
+export async function importWorkspaceBackup(blob: Blob) {
+  const metadata = await peakImportFile(blob)
+  if (metadata.data.databaseVersion > db.verno) throw new Error('This backup was made by a newer Atlas version. Update Atlas before restoring it.')
+  await db.transaction('rw', db.tables, async () => {
+    for (const table of db.tables) await table.clear()
+    await Dexie.waitFor(db.import(blob, { overwriteValues: true, acceptVersionDiff: true }))
+    await db.focusTimers.toCollection().modify(t => { t.deadline = undefined })
+  })
+  for (const workspace of await db.workspaces.toArray()) await ensurePlanner(workspace.id)
 }

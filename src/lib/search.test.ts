@@ -40,3 +40,11 @@ describe('global search',()=>{
     expect(await searchService.search('welcome',{types:['task'],tags:['family']})).toEqual([])
   })
 })
+
+it('scopes task and project search results to the active workspace', async () => {
+  await db.lists.bulkAdd([{id:'a',workspaceId:'ws',title:'Tasks',sort:0},{id:'b',workspaceId:'other',title:'Tasks',sort:0}])
+  await db.tasks.bulkAdd([{id:'a',listId:'a',title:'Shared phrase',sort:0},{id:'b',listId:'b',title:'Shared phrase',sort:0}])
+  await db.projects.add({id:'project',workspaceId:'other',title:'Shared phrase',description:'',tags:[],status:'active',createdAt:1,updatedAt:1})
+  await searchService.reindex()
+  expect((await searchService.search('shared',{workspaceId:'ws'})).map(r=>r.itemId)).toEqual(['a'])
+})

@@ -3,9 +3,10 @@ import { db } from './db'
 
 export interface SearchResult {
   id: string
-  type: 'board' | 'task' | 'list' | 'node' | 'note' | 'doc' | 'event' | 'habit' | 'goal'
+  type: 'board' | 'task' | 'list' | 'node' | 'note' | 'doc' | 'event' | 'habit' | 'goal' | 'project' | 'idea' | 'journal'
   title: string
   content?: string
+  workspaceId?: string
   itemId?: string
   boardId?: string
   nodeId?: string
@@ -19,6 +20,7 @@ export interface SearchResult {
 }
 
 export interface SearchFilters {
+  workspaceId?: string
   areaIds?: string[]
   types?: SearchResult['type'][]
   statuses?: string[]
@@ -42,7 +44,7 @@ export class SearchService {
   private async initializeOnce() {
     const index = new MiniSearch({
       fields: ['title', 'content'],
-      storeFields: ['id', 'type', 'title', 'boardId', 'nodeId', 'listId', 'areaId', 'itemId', 'status', 'timestamp', 'tags'],
+      storeFields: ['id', 'type', 'title', 'boardId', 'nodeId', 'listId', 'areaId', 'itemId', 'status', 'timestamp', 'tags', 'workspaceId'],
       searchOptions: {
         boost: { title: 2, content: 1 },
         fuzzy: 0.2,
@@ -64,6 +66,7 @@ export class SearchService {
       documents.push({
         id: `board-${board.id}`,
         type: 'board',
+        workspaceId: board.workspaceId,
         title: board.title,
         content: `Board: ${board.title}`,
         boardId: board.id,
@@ -73,12 +76,15 @@ export class SearchService {
       })
     }
 
+    const lists = await db.lists.toArray()
+    const listWorkspaces = new Map(lists.map(list => [list.id, list.workspaceId]))
     // Index tasks
     const tasks = await db.tasks.toArray()
     for (const task of tasks) {
       documents.push({
         id: `task-${task.id}`,
         type: 'task',
+        workspaceId: listWorkspaces.get(task.listId),
         title: task.title,
         content: `${task.title} ${task.description || ''}`,
         listId: task.listId,
@@ -93,11 +99,11 @@ export class SearchService {
     }
 
     // Index lists
-    const lists = await db.lists.toArray()
     for (const list of lists) {
       documents.push({
         id: `list-${list.id}`,
         type: 'list',
+        workspaceId: list.workspaceId,
         title: list.title,
         content: `List: ${list.title}`,
         listId: list.id,
@@ -115,6 +121,7 @@ export class SearchService {
             documents.push({
               id: `node-${board.id}-${node.id}`,
               type: 'node',
+              workspaceId: board.workspaceId,
               title: node.data?.label || 'Untitled Node',
               content: node.data?.label || '',
               boardId: board.id,
@@ -130,11 +137,15 @@ export class SearchService {
       }
     }
 
-    for (const note of await db.notes.toArray()) documents.push({id:`note-${note.id}`,itemId:note.id,type:'note',title:note.title,content:note.content.replace(/<[^>]+>/g,' '),score:0,matches:[],areaId:note.areaId,timestamp:note.updatedAt,tags:note.tags})
-    for (const doc of await db.docs.toArray()) documents.push({id:`doc-${doc.id}`,itemId:doc.id,type:'doc',title:doc.title,content:doc.content.replace(/<[^>]+>/g,' '),score:0,matches:[],areaId:doc.areaId,timestamp:doc.updatedAt})
-    for (const event of await db.calendarEvents.toArray()) documents.push({id:`event-${event.id}`,itemId:event.id,type:'event',title:event.title,content:`${event.description || ''} ${event.location || ''}`,score:0,matches:[],areaId:event.areaId,status:'scheduled',timestamp:event.startAt})
-    for (const habit of await db.habits.toArray()) documents.push({id:`habit-${habit.id}`,itemId:habit.id,type:'habit',title:habit.title,content:habit.description || '',score:0,matches:[],areaId:habit.areaId,status:habit.archived?'archived':'active',timestamp:habit.createdAt})
-    for (const goal of await db.goals.toArray()) documents.push({id:`goal-${goal.id}`,itemId:goal.id,type:'goal',title:goal.title,content:goal.description || '',score:0,matches:[],areaId:goal.areaId,status:goal.status,timestamp:goal.targetDate || goal.updatedAt})
+    for (const note of await db.notes.toArray()) documents.push({id:`note-${note.id}`,itemId:note.id,workspaceId:note.workspaceId,type:'note',title:note.title,content:note.content.replace(/<[^>]+>/g,' '),score:0,matches:[],areaId:note.areaId,timestamp:note.updatedAt,tags:note.tags})
+    for (const doc of await db.docs.toArray()) documents.push({id:`doc-${doc.id}`,itemId:doc.id,workspaceId:doc.workspaceId,type:'doc',title:doc.title,content:doc.content.replace(/<[^>]+>/g,' '),score:0,matches:[],areaId:doc.areaId,timestamp:doc.updatedAt})
+    for (const event of await db.calendarEvents.toArray()) documents.push({id:`event-${event.id}`,itemId:event.id,workspaceId:event.workspaceId,type:'event',title:event.title,content:`${event.description || ''} ${event.location || ''}`,score:0,matches:[],areaId:event.areaId,status:'scheduled',timestamp:event.startAt})
+    for (const habit of await db.habits.toArray()) documents.push({id:`habit-${habit.id}`,itemId:habit.id,workspaceId:habit.workspaceId,type:'habit',title:habit.title,content:habit.description || '',score:0,matches:[],areaId:habit.areaId,status:habit.archived?'archived':'active',timestamp:habit.createdAt})
+    for (const goal of await db.goals.toArray()) documents.push({id:`goal-${goal.id}`,itemId:goal.id,workspaceId:goal.workspaceId,type:'goal',title:goal.title,content:goal.description || '',score:0,matches:[],areaId:goal.areaId,status:goal.status,timestamp:goal.targetDate || goal.updatedAt})
+
+    for (const project of await db.projects.toArray()) documents.push({id:`project-${project.id}`,itemId:project.id,workspaceId:project.workspaceId,type:'project',title:project.title,content:project.description,score:0,matches:[],areaId:project.areaId,tags:project.tags,status:project.archived?'archived':project.status,timestamp:project.updatedAt})
+    for (const idea of await db.ideas.toArray()) documents.push({id:`idea-${idea.id}`,itemId:idea.id,workspaceId:idea.workspaceId,type:'idea',title:idea.title,content:idea.content,score:0,matches:[],areaId:idea.areaId,tags:idea.tags,timestamp:idea.updatedAt})
+    for (const entry of await db.journalEntries.toArray()) documents.push({id:`journal-${entry.id}`,itemId:entry.id,workspaceId:entry.workspaceId,type:'journal',title:entry.title,content:entry.content.replace(/<[^>]+>/g,' '),score:0,matches:[],areaId:entry.areaId,tags:entry.tags,timestamp:entry.updatedAt})
 
     // Deduplicate documents by ID before adding to index
     const uniqueDocuments = Array.from(new Map(documents.map(doc => [doc.id, doc])).values())
@@ -165,6 +176,7 @@ export class SearchService {
         }
       })
       .filter(Boolean)
+      .filter(result => !filters?.workspaceId || result!.workspaceId === filters.workspaceId)
       .filter(result=>!filters?.areaIds?.length||filters.areaIds.includes(result!.areaId||'area-personal'))
       .filter(result=>!filters?.types?.length||filters.types.includes(result!.type))
       .filter(result=>!filters?.statuses?.length||filters.statuses.includes(result!.status||''))

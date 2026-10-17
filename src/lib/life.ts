@@ -1,3 +1,4 @@
+import { setTaskStatus, workspaceTasks } from './planner'
 import { db, type RewardActivity } from './db'
 export { DEFAULT_AREAS, ensureLifeHub } from './lifeBootstrap'
 
@@ -15,10 +16,10 @@ export const ACHIEVEMENTS = [
 export async function evaluateAchievements(workspaceId: string) {
   const unlocked:string[]=[]
   const activity=await db.rewardActivities.where('workspaceId').equals(workspaceId).toArray()
-  const completedTasks=(await db.tasks.toArray()).filter(t=>t.status==='done')
+  const completedTasks=(await workspaceTasks(workspaceId)).filter(t=>t.status==='done')
   const uniqueAreas=new Set(completedTasks.map(t=>t.areaId).filter(Boolean)).size
   const checks=[['first-step',activity.filter(a=>a.sourceType==='task').length,1],['deep-focus',activity.filter(a=>a.sourceType==='focus').length,5],['habit-builder',activity.filter(a=>a.sourceType==='habit').length,7],['balanced-life',uniqueAreas,3]] as const
-  for(const [achievementId,progress,target] of checks) if(progress>=target&&!await db.achievementProgress.where('achievementId').equals(achievementId).first()){await db.achievementProgress.add({id:`achievement-${workspaceId}-${achievementId}`,workspaceId,achievementId,progress,unlockedAt:Date.now()});unlocked.push(achievementId)}
+  for(const [achievementId,progress,target] of checks) if(progress>=target&&!await db.achievementProgress.get(`achievement-${workspaceId}-${achievementId}`)){await db.achievementProgress.add({id:`achievement-${workspaceId}-${achievementId}`,workspaceId,achievementId,progress,unlockedAt:Date.now()});unlocked.push(achievementId)}
   return unlocked
 }
 
@@ -35,6 +36,8 @@ export async function awardOnce(workspaceId: string, sourceKey: string, sourceTy
 }
 
 export async function setTaskCompleted(taskId: string, workspaceId: string, completed: boolean) {
-  await db.tasks.update(taskId, { status: completed ? 'done' : 'not-started' })
+  const task = await db.tasks.get(taskId)
+  if (!task || (await db.lists.get(task.listId))?.workspaceId !== workspaceId) return
+  await setTaskStatus(taskId, completed ? 'done' : 'not-started')
   if (completed) await awardOnce(workspaceId, `task:${taskId}`, 'task', 20)
 }

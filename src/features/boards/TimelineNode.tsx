@@ -1,3 +1,4 @@
+import { deleteLinkedItem } from '../../lib/planner'
 import { useEffect, useState } from 'react'
 import { Handle, Position, type NodeProps, useReactFlow } from '@reactflow/core'
 import { NodeToolbar } from '@reactflow/node-toolbar'
@@ -83,7 +84,7 @@ export default function TimelineNode({ id, data, selected }: NodeProps) {
   }
 
   const removeEvent = async (taskId: string) => {
-    await db.tasks.delete(taskId)
+    await deleteLinkedItem('task', taskId)
     setTasks(prev => prev.filter(t => t.id !== taskId))
   }
 

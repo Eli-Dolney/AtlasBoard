@@ -1,6 +1,6 @@
-export type AtlasItemType='task'|'event'|'note'|'doc'|'goal'
+export type AtlasItemType='task'|'event'|'note'|'doc'|'goal'|'project'|'idea'|'journal'
 
-const routes:Record<AtlasItemType,string>={task:'tasks',event:'calendar',note:'notes',doc:'docs',goal:'goals'}
+const routes:Record<AtlasItemType,string>={task:'tasks',event:'calendar',note:'notes',doc:'docs',goal:'goals',project:'projects',idea:'inbox',journal:'journal'}
 const storageKey='atlas-open-item'
 
 export function openAtlasItem(type:AtlasItemType,id:string){

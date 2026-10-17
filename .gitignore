@@ -76,3 +76,11 @@ PLAN.md
 
 # Cursor / IDE local files
 .cursor/
+
+!.env.example
+backups/
+test-results/
+playwright-report/
+
+.cloudflared/
+AtlasBoard-update.zip

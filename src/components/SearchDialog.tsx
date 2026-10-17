@@ -3,12 +3,13 @@ import { searchService, type SearchResult } from '../lib/search'
 import { useAreaSelection } from '../lib/areaSelection'
 
 interface SearchDialogProps {
+  workspaceId?: string
   isOpen: boolean
   onClose: () => void
   onSelectResult: (result: SearchResult) => void
 }
 
-export function SearchDialog({ isOpen, onClose, onSelectResult }: SearchDialogProps) {
+export function SearchDialog({ workspaceId = 'default-ws', isOpen, onClose, onSelectResult }: SearchDialogProps) {
   const selectedAreas=useAreaSelection()
   const [typeFilter,setTypeFilter]=useState<SearchResult['type']|''>('')
   const [statusFilter,setStatusFilter]=useState('')
@@ -40,7 +41,7 @@ export function SearchDialog({ isOpen, onClose, onSelectResult }: SearchDialogPr
       setIsLoading(true)
       try {
         const now=Date.now()
-        const searchResults = await searchService.search(query,{areaIds:selectedAreas,types:typeFilter?[typeFilter]:undefined,statuses:statusFilter?[statusFilter]:undefined,dateFrom:dateFilter==='upcoming'?now:undefined,dateTo:dateFilter==='past'?now:undefined,tags:tagFilter.trim()?[tagFilter.trim()]:undefined})
+        const searchResults = await searchService.search(query,{workspaceId,areaIds:selectedAreas,types:typeFilter?[typeFilter]:undefined,statuses:statusFilter?[statusFilter]:undefined,dateFrom:dateFilter==='upcoming'?now:undefined,dateTo:dateFilter==='past'?now:undefined,tags:tagFilter.trim()?[tagFilter.trim()]:undefined})
         setResults(searchResults.slice(0, 20)) // Limit to 20 results
         setSelectedIndex(0)
       } catch (error) {
@@ -53,7 +54,7 @@ export function SearchDialog({ isOpen, onClose, onSelectResult }: SearchDialogPr
 
     const debounceTimer = setTimeout(performSearch, 150)
     return () => clearTimeout(debounceTimer)
-  }, [query,selectedAreas,typeFilter,statusFilter,dateFilter,tagFilter])
+  }, [query,selectedAreas,typeFilter,statusFilter,dateFilter,tagFilter,workspaceId])
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -101,6 +102,9 @@ export function SearchDialog({ isOpen, onClose, onSelectResult }: SearchDialogPr
       case 'doc': return '📄'
       case 'event': return '📅'
       case 'habit': return '🔥'
+      case 'project': return '◫'
+      case 'idea': return '◇'
+      case 'journal': return '☾'
       case 'goal': return '🎯'
       default:
         return '📄'
@@ -121,6 +125,9 @@ export function SearchDialog({ isOpen, onClose, onSelectResult }: SearchDialogPr
       case 'doc': return 'Document'
       case 'event': return 'Event'
       case 'habit': return 'Habit'
+      case 'project': return 'Project'
+      case 'idea': return 'Idea'
+      case 'journal': return 'Journal'
       case 'goal': return 'Goal'
       default:
         return 'Item'
@@ -152,7 +159,7 @@ export function SearchDialog({ isOpen, onClose, onSelectResult }: SearchDialogPr
               ✕
             </button>
           </div>
-          <div className="search-filters"><select className="select" aria-label="Content type" value={typeFilter} onChange={e=>setTypeFilter(e.target.value as SearchResult['type']|'')}><option value="">All content</option><option value="task">Tasks</option><option value="event">Events</option><option value="habit">Habits</option><option value="goal">Goals</option><option value="board">Mind maps</option><option value="node">Map nodes</option><option value="note">Notes</option><option value="doc">Documents</option></select><select className="select" aria-label="Status" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">Any status</option><option value="active">Active</option><option value="scheduled">Scheduled</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="done">Done</option><option value="completed">Completed</option><option value="archived">Archived</option></select><select className="select" aria-label="Date" value={dateFilter} onChange={e=>setDateFilter(e.target.value as 'any'|'upcoming'|'past')}><option value="any">Any date</option><option value="upcoming">Upcoming</option><option value="past">Past</option></select><input className="input" aria-label="Tag" value={tagFilter} onChange={e=>setTagFilter(e.target.value)} placeholder="Tag" />{selectedAreas.length>0&&<span className="tag">Area filter active</span>}</div>
+          <div className="search-filters"><select className="select" aria-label="Content type" value={typeFilter} onChange={e=>setTypeFilter(e.target.value as SearchResult['type']|'')}><option value="">All content</option><option value="project">Projects</option><option value="idea">Ideas</option><option value="journal">Journals</option><option value="task">Tasks</option><option value="event">Events</option><option value="habit">Habits</option><option value="goal">Goals</option><option value="board">Mind maps</option><option value="node">Map nodes</option><option value="note">Notes</option><option value="doc">Documents</option></select><select className="select" aria-label="Status" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">Any status</option><option value="active">Active</option><option value="scheduled">Scheduled</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="done">Done</option><option value="completed">Completed</option><option value="archived">Archived</option></select><select className="select" aria-label="Date" value={dateFilter} onChange={e=>setDateFilter(e.target.value as 'any'|'upcoming'|'past')}><option value="any">Any date</option><option value="upcoming">Upcoming</option><option value="past">Past</option></select><input className="input" aria-label="Tag" value={tagFilter} onChange={e=>setTagFilter(e.target.value)} placeholder="Tag" />{selectedAreas.length>0&&<span className="tag">Area filter active</span>}</div>
         </div>
 
         {/* Results */}

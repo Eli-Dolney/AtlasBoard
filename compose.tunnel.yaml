@@ -1,0 +1,16 @@
+# Optional NEW tunnel on this Mac, only if you don't already have a suitable connector.
+# Route atlas.elidolney.dev to http://app:8080 in the Cloudflare dashboard.
+# Store its connector token in .cloudflared/token (excluded from Git and update ZIPs).
+services:
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token-file /run/secrets/atlas-tunnel-token
+    secrets:
+      - atlas-tunnel-token
+    depends_on:
+      app:
+        condition: service_healthy
+secrets:
+  atlas-tunnel-token:
+    file: .cloudflared/token

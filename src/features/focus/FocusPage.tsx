@@ -1,215 +1,157 @@
-import { useState, useMemo } from 'react'
+import { useAction, useToday } from '../planner/plannerHooks'
+import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../lib/db'
-import { PomodoroTimer } from '../../components/PomodoroTimer'
+import { localDate, shiftDate } from '../../lib/planner'
+import { PageHeading } from '../planner/PlannerShared'
+import FocusClock from './FocusClock'
 
-interface FocusPageProps {
-  workspaceId: string
-}
-
-export default function FocusPage({ workspaceId }: FocusPageProps) {
-  const [showTimer, setShowTimer] = useState(false)
-  const [selectedPeriod, setSelectedPeriod] = useState<'today' | 'week' | 'month'>('today')
-
+export default function FocusPage({ workspaceId }: { workspaceId: string }) {
+  const today = useToday()
   const sessions = useLiveQuery(
     () => db.focusSessions.where('workspaceId').equals(workspaceId).reverse().sortBy('completedAt'),
     [workspaceId],
     []
   )
-
-  // Calculate stats
-  const stats = useMemo(() => {
-    const now = new Date()
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-    const weekAgo = today - 7 * 24 * 60 * 60 * 1000
-    const monthAgo = today - 30 * 24 * 60 * 60 * 1000
-
-    const todaySessions = sessions.filter(s => s.completedAt >= today && s.type === 'work')
-    const weekSessions = sessions.filter(s => s.completedAt >= weekAgo && s.type === 'work')
-    const monthSessions = sessions.filter(s => s.completedAt >= monthAgo && s.type === 'work')
-
-    const todayMinutes = todaySessions.reduce((sum, s) => sum + s.duration, 0)
-    const weekMinutes = weekSessions.reduce((sum, s) => sum + s.duration, 0)
-    const monthMinutes = monthSessions.reduce((sum, s) => sum + s.duration, 0)
-
+  const timer = useLiveQuery(() => db.focusTimers.get(workspaceId), [workspaceId])
+  const [period, setPeriod] = useState('7')
+  const action = useAction()
+  const work = sessions.filter(s => s.type === 'work')
+  const todayWork = work.filter(s => localDate(new Date(s.completedAt)) === today)
+  const minutes = todayWork.reduce((n, s) => n + s.duration, 0)
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = shiftDate(today, i - 6)
     return {
-      today: { sessions: todaySessions.length, minutes: todayMinutes },
-      week: { sessions: weekSessions.length, minutes: weekMinutes },
-      month: { sessions: monthSessions.length, minutes: monthMinutes },
-    }
-  }, [sessions])
-
-  // Get sessions for selected period
-  const periodSessions = useMemo(() => {
-    const now = new Date()
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-    
-    let startTime = today
-    if (selectedPeriod === 'week') startTime = today - 7 * 24 * 60 * 60 * 1000
-    if (selectedPeriod === 'month') startTime = today - 30 * 24 * 60 * 60 * 1000
-
-    return sessions.filter(s => s.completedAt >= startTime)
-  }, [sessions, selectedPeriod])
-
-  // Group sessions by day for chart
-  const dailyData = useMemo(() => {
-    const days: Record<string, number> = {}
-    const now = new Date()
-    
-    // Initialize last 7 days
-    for (let i = 6; i >= 0; i--) {
-      const date = new Date(now)
-      date.setDate(date.getDate() - i)
-      const key = date.toISOString().slice(0, 10)
-      days[key] = 0
-    }
-
-    sessions
-      .filter(s => s.type === 'work')
-      .forEach(s => {
-        const key = new Date(s.completedAt).toISOString().slice(0, 10)
-        if (days[key] !== undefined) {
-          days[key] += s.duration
-        }
-      })
-
-    return Object.entries(days).map(([date, minutes]) => ({
       date,
-      day: new Date(date).toLocaleDateString('en-US', { weekday: 'short' }),
-      minutes,
-      hours: Math.round(minutes / 60 * 10) / 10
-    }))
-  }, [sessions])
-
-  const maxMinutes = Math.max(...dailyData.map(d => d.minutes), 60)
-
-  const formatDuration = (minutes: number) => {
-    if (minutes < 60) return `${minutes}m`
-    const hours = Math.floor(minutes / 60)
-    const mins = minutes % 60
-    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`
+      minutes: work
+        .filter(s => localDate(new Date(s.completedAt)) === date)
+        .reduce((n, s) => n + s.duration, 0),
+    }
+  })
+  const max = Math.max(...days.map(d => d.minutes), 60)
+  const since = new Date(`${shiftDate(today, -(Number(period) - 1))}T00:00:00`).getTime()
+  const recent = sessions.filter(s => s.completedAt >= since)
+  const taskTotals = new Map<string, number>()
+  for (const session of recent.filter(s => s.type === 'work')) {
+    const name = session.taskTitle || 'Open focus'
+    taskTotals.set(name, (taskTotals.get(name) ?? 0) + session.duration)
   }
-
   return (
-    <div className="focus-page">
-      {/* Header */}
-      <div className="focus-header">
-        <div>
-          <h1 className="focus-title">Focus</h1>
-          <p className="focus-subtitle">Track your productivity with the Pomodoro technique</p>
-        </div>
-        <button className="btn btn-primary btn-lg" onClick={() => setShowTimer(true)}>
-          🍅 Start Focus Session
-        </button>
-      </div>
-
-      {/* Quick Stats */}
-      <div className="focus-stats-grid">
-        <div className="focus-stat-card">
-          <div className="focus-stat-icon" style={{ background: 'var(--brand-primary)' }}>🍅</div>
-          <div className="focus-stat-content">
-            <div className="focus-stat-value">{stats.today.sessions}</div>
-            <div className="focus-stat-label">Sessions Today</div>
-          </div>
-        </div>
-        <div className="focus-stat-card">
-          <div className="focus-stat-icon" style={{ background: 'var(--color-success)' }}>⏱️</div>
-          <div className="focus-stat-content">
-            <div className="focus-stat-value">{formatDuration(stats.today.minutes)}</div>
-            <div className="focus-stat-label">Focus Time Today</div>
-          </div>
-        </div>
-        <div className="focus-stat-card">
-          <div className="focus-stat-icon" style={{ background: 'var(--color-warning)' }}>📊</div>
-          <div className="focus-stat-content">
-            <div className="focus-stat-value">{stats.week.sessions}</div>
-            <div className="focus-stat-label">Sessions This Week</div>
-          </div>
-        </div>
-        <div className="focus-stat-card">
-          <div className="focus-stat-icon" style={{ background: 'var(--brand-secondary)' }}>🔥</div>
-          <div className="focus-stat-content">
-            <div className="focus-stat-value">{formatDuration(stats.week.minutes)}</div>
-            <div className="focus-stat-label">Weekly Focus Time</div>
-          </div>
-        </div>
-      </div>
-
-      {/* Weekly Chart */}
-      <div className="focus-chart-card">
-        <h2 className="focus-section-title">Weekly Overview</h2>
-        <div className="focus-chart">
-          {dailyData.map(day => (
-            <div key={day.date} className="focus-chart-bar-container">
-              <div className="focus-chart-value">{day.minutes > 0 ? formatDuration(day.minutes) : ''}</div>
-              <div
-                className="focus-chart-bar"
-                style={{
-                  height: `${(day.minutes / maxMinutes) * 150}px`,
-                  background: day.minutes > 0 
-                    ? 'linear-gradient(to top, var(--brand-primary), var(--brand-secondary))'
-                    : 'var(--bg-tertiary)'
+    <div className="planner-page">
+      <PageHeading
+        eyebrow="LESS NOISE. MORE PRESENCE."
+        title="A space for deep work"
+        description="Choose one thing. Give it your attention. Let the rest wait."
+      />
+      <div className="focus-layout">
+        <FocusClock workspaceId={workspaceId} />
+        <div className="focus-side">
+          <section className="planner-card">
+            <p className="eyebrow">TODAY’S MOMENTUM</p>
+            <div className="focus-minutes">
+              {Math.round(minutes)}
+              <span>minutes of focus</span>
+            </div>
+            <p className="muted">
+              {todayWork.filter(s => s.outcome !== 'partial').length} completed sessions ·{' '}
+              {todayWork.filter(s => s.outcome === 'partial').length} shorter sessions
+            </p>
+            <label className="field-label goal-field">
+              Daily focus goal
+              <input
+                className="input"
+                type="number"
+                aria-label="Daily focus goal in minutes"
+                min="1"
+                max="1440"
+                key={timer?.dailyGoalMinutes}
+                defaultValue={timer?.dailyGoalMinutes ?? 120}
+                onBlur={e => {
+                  const value = Number(e.target.value)
+                  if (value >= 1 && value <= 1440)
+                    void action.run(() =>
+                      db.focusTimers.update(workspaceId, { dailyGoalMinutes: value })
+                    )
+                  else e.target.value = String(timer?.dailyGoalMinutes ?? 120)
                 }}
               />
-              <div className="focus-chart-label">{day.day}</div>
+            </label>
+            <div className="clock-progress">
+              <i
+                style={{
+                  width: `${Math.min(100, (minutes / (timer?.dailyGoalMinutes ?? 120)) * 100)}%`,
+                }}
+              />
+            </div>
+            <p className="muted">
+              {Math.max(0, Math.ceil((timer?.dailyGoalMinutes ?? 120) - minutes))} minutes to your
+              goal. Small sessions count too.
+            </p>
+          </section>
+          <section className="planner-card">
+            <h2>The last seven days</h2>
+            <div className="focus-week-chart">
+              {days.map(d => (
+                <div key={d.date}>
+                  <span>{Math.round(d.minutes)}m</span>
+                  <i style={{ height: `${Math.max(3, (d.minutes / max) * 110)}px` }} />
+                  <small>
+                    {new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, {
+                      weekday: 'short',
+                    })}
+                  </small>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      </div>
+      <div className="section-title">
+        <h2>Your focus history</h2>
+        <select
+          className="select"
+          aria-label="Focus history period"
+          value={period}
+          onChange={e => setPeriod(e.target.value)}
+        >
+          <option value="1">Today</option>
+          <option value="7">Last 7 days</option>
+          <option value="30">Last 30 days</option>
+        </select>
+      </div>
+      <div className="today-layout">
+        <section className="planner-card">
+          <h2>Where your attention went</h2>
+          {[...taskTotals]
+            .sort((a, b) => b[1] - a[1])
+            .map(([name, total]) => (
+              <div className="planner-row" key={name}>
+                <span>{name}</span>
+                <strong>{Math.round(total)} min</strong>
+              </div>
+            ))}
+          {!taskTotals.size && (
+            <p className="planner-empty">Your first session starts the story.</p>
+          )}
+        </section>
+        <section className="planner-card">
+          <h2>Recent sessions</h2>
+          {recent.slice(0, 30).map(s => (
+            <div className="planner-row" key={s.id}>
+              <span>
+                {s.type === 'work' ? s.taskTitle || 'Open focus' : 'Break'}
+                <small className="session-detail">
+                  {new Date(s.completedAt).toLocaleString()} ·{' '}
+                  {s.outcome === 'partial' ? 'Ended early' : 'Completed'}
+                </small>
+              </span>
+              <strong>{Math.round(s.duration * 10) / 10}m</strong>
             </div>
           ))}
-        </div>
+          {!recent.length && <p className="planner-empty">No sessions in this period.</p>}
+        </section>
       </div>
-
-      {/* Recent Sessions */}
-      <div className="focus-recent">
-        <div className="focus-recent-header">
-          <h2 className="focus-section-title">Recent Sessions</h2>
-          <div className="focus-period-toggle">
-            {(['today', 'week', 'month'] as const).map(period => (
-              <button
-                key={period}
-                className={`btn btn-sm ${selectedPeriod === period ? 'btn-primary' : 'btn-ghost'}`}
-                onClick={() => setSelectedPeriod(period)}
-              >
-                {period.charAt(0).toUpperCase() + period.slice(1)}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="focus-sessions-list">
-          {periodSessions.length === 0 ? (
-            <div className="focus-empty">
-              <p>No focus sessions yet. Start one to track your productivity!</p>
-            </div>
-          ) : (
-            periodSessions.slice(0, 20).map(session => (
-              <div key={session.id} className="focus-session-item">
-                <div className="focus-session-icon">
-                  {session.type === 'work' ? '🍅' : '☕'}
-                </div>
-                <div className="focus-session-info">
-                  <span className="focus-session-type">
-                    {session.type === 'work' ? 'Focus Session' : 'Break'}
-                  </span>
-                  <span className="focus-session-duration">{session.duration} minutes</span>
-                </div>
-                <div className="focus-session-time">
-                  {new Date(session.completedAt).toLocaleString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit'
-                  })}
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-
-      {/* Pomodoro Timer Modal */}
-      <PomodoroTimer
-        workspaceId={workspaceId}
-        isOpen={showTimer}
-        onClose={() => setShowTimer(false)}
-      />
+      {action.feedback}
     </div>
   )
 }
