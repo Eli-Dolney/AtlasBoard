@@ -4,6 +4,7 @@ import { markdownDocument, safeFilename, type MarkdownOptions } from './markdown
 import { graphToOutline, serializeMarkdown, serializeOpml } from './outline'
 import { blobToBytes, extensionForType } from './attachments'
 import { tableToCsv } from './csv'
+import { loadLookup } from './tableRelations'
 
 type FlowNode = { id: string; position?: { x: number; y: number }; type?: string; data?: Record<string, unknown> }
 type FlowEdge = { id?: string; source: string; target: string }
@@ -148,10 +149,11 @@ export async function buildMarkdownArchive(workspaceId: string) {
     count('mind maps')
   }
 
+  const lookup = await loadLookup(workspaceId)
   for (const table of await db.tableMetas.where('workspaceId').equals(workspaceId).toArray()) {
     const columns = await db.tableColumns.where('tableId').equals(table.id).toArray()
     const rows = await db.tableRows.where('tableId').equals(table.id).toArray()
-    zip.add(`tables/${safeFilename(table.name)}.csv`, tableToCsv(columns, rows))
+    zip.add(`tables/${safeFilename(table.name)}.csv`, tableToCsv(columns, rows, lookup))
     count('tables')
   }
 

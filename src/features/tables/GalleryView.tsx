@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type TableMeta, type TableColumn, type TableRow } from '../../lib/db'
+import { cellText, loadLookup } from '../../lib/tableRelations'
 
 interface GalleryViewProps {
   workspaceId: string
@@ -44,6 +45,8 @@ export default function GalleryView({ workspaceId, tableId, onRowClick }: Galler
     [selectedTableId],
     [] as TableRow[]
   )
+  // Other tables' rows, so relation and rollup fields show real values.
+  const lookup = useLiveQuery(() => loadLookup(workspaceId), [workspaceId])
 
   // Auto-select first table
   useMemo(() => {
@@ -196,18 +199,23 @@ export default function GalleryView({ workspaceId, tableId, onRowClick }: Galler
                       .slice(0, 3)
                       .map(col => {
                         const value = row.cells[col.id]
-                        if (!value) return null
-                        
+                        const computed = col.type === 'relation' || col.type === 'rollup'
+                        const text = computed && lookup ? cellText(row, col, columns, lookup) : ''
+                        if (computed ? !text : !value) return null
+
                         return (
                           <div key={col.id} className="gallery-card-field">
                             <span className="gallery-card-field-label">{col.name}</span>
                             <span className="gallery-card-field-value">
-                              {col.type === 'checkbox' 
-                                ? (value ? '✓' : '✗')
-                                : col.type === 'date'
-                                ? new Date(value as string).toLocaleDateString()
-                                : String(value)
-                              }
+                              {computed ? (
+                                <span className={col.type === 'relation' ? 'relation-inline' : undefined}>{text}</span>
+                              ) : col.type === 'checkbox' ? (
+                                value ? '✓' : '✗'
+                              ) : col.type === 'date' ? (
+                                new Date(value as string).toLocaleDateString()
+                              ) : (
+                                String(value)
+                              )}
                             </span>
                           </div>
                         )

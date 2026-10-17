@@ -78,12 +78,17 @@ export type TableMeta = {
   createdAt: number
 }
 
+export type RollupFn = 'count' | 'sum' | 'avg' | 'min' | 'max' | 'checked'
 export type TableColumn = {
   id: string
   tableId: string
   name: string
-  type: 'text' | 'number' | 'select' | 'date' | 'checkbox' | 'url'
+  type: 'text' | 'number' | 'select' | 'date' | 'checkbox' | 'url' | 'relation' | 'rollup'
   options?: string[] // for select
+  // relation: which table the cell's row ids point at (cells hold string[]).
+  relation?: { tableId: string; multiple?: boolean }
+  // rollup: computed from the rows linked through a relation column in this table.
+  rollup?: { relationColumnId: string; targetColumnId?: string; fn: RollupFn }
   sort: number
 }
 

@@ -72,6 +72,7 @@ The Home dashboard can be tested without connecting to or changing an existing c
 
 ### 📊 **Data Management**
 - **Tables/Spreadsheets** with customizable columns and data types
+- **Relations and rollups** - A Relation column links rows to another table (one or many); click + in a cell to pick rows. A Rollup column counts the linked rows or sums, averages, or takes the min/max of one of their columns, or counts checked boxes. Both show in the table, in gallery cards, in filters and grouping, and in CSV exports; deleting a row removes it from every relation that pointed at it
 - **Gallery view** - Card-based visualization of table data
 - **Tags and categories** for organization
 - **Export/Import** - JSON backup and restore

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { db, type TableColumn, type TableMeta, type TableRow } from '../../lib/db'
+import { db, type RollupFn, type TableColumn, type TableMeta, type TableRow } from '../../lib/db'
 import { onCreateTable } from '../../lib/events'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { tableToCsv } from '../../lib/csv'
 import { downloadText, safeFilename } from '../../lib/markdown'
 import { applyView, deleteView, emptyViewConfig, groupItems, isSameConfig, saveView, updateView, type ViewConfig } from '../../lib/views'
 import { tableFields, tableViewScope } from '../../lib/tableFields'
+import { ROLLUP_FNS, cellText, linkedIds, linkedTitles, loadLookup, removeRowReferences, rowTitle, setLink } from '../../lib/tableRelations'
 import SavedViewsBar from '../../components/views/SavedViewsBar'
 import ViewControls from '../../components/views/ViewControls'
 
@@ -17,6 +18,8 @@ const columnTypeIcons: Record<string, string> = {
   date: '📅',
   checkbox: '☑',
   url: '🔗',
+  relation: '⇄',
+  rollup: 'Σ',
 }
 
 export default function TablesView({ workspaceId }: { workspaceId: string }) {
@@ -32,6 +35,9 @@ export default function TablesView({ workspaceId }: { workspaceId: string }) {
   // Filter/sort/group settings and the chosen saved view, remembered per table.
   const [viewConfigs, setViewConfigs] = useState<Record<string, ViewConfig>>({})
   const [activeViewIds, setActiveViewIds] = useState<Record<string, string | null>>({})
+  // Every table's columns and rows, for resolving relation and rollup cells.
+  const lookup = useLiveQuery(() => loadLookup(workspaceId), [workspaceId])
+  const [picker, setPicker] = useState<{ rowId: string; columnId: string; query: string } | null>(null)
 
   // Auto-select first table if none selected
   useEffect(() => {
@@ -67,7 +73,7 @@ export default function TablesView({ workspaceId }: { workspaceId: string }) {
   const setViewConfig = (config: ViewConfig) => activeId && setViewConfigs(prev => ({ ...prev, [activeId]: config }))
   const activeViewId = activeId ? (activeViewIds[activeId] ?? null) : null
   const activeView = savedViews.find(v => v.id === activeViewId) ?? null
-  const fields = useMemo(() => tableFields(columns), [columns])
+  const fields = useMemo(() => tableFields(columns, lookup), [columns, lookup])
   const displayRows = useMemo(() => applyView(rows, viewConfig, fields), [rows, viewConfig, fields])
   const groupField = viewConfig.groupBy ? fields.find(f => f.id === viewConfig.groupBy) : undefined
   const selectView = (id: string | null) => {
@@ -163,6 +169,115 @@ export default function TablesView({ workspaceId }: { workspaceId: string }) {
 
   const deleteRow = async (rowId: string) => {
     await db.tableRows.delete(rowId)
+    if (activeId) await removeRowReferences(rowId, activeId)
+  }
+
+  // Switching a column to relation or rollup needs a sensible first config.
+  const changeColumnType = async (column: TableColumn, type: TableColumn['type']) => {
+    const next: TableColumn = { ...column, type, relation: undefined, rollup: undefined }
+    if (type === 'relation') next.relation = { tableId: (tables ?? []).find(t => t.id !== column.tableId)?.id ?? column.tableId, multiple: true }
+    if (type === 'rollup') next.rollup = { relationColumnId: (columns ?? []).find(c => c.type === 'relation')?.id ?? '', fn: 'count' }
+    await db.tableColumns.put(next)
+  }
+  const updateColumn = (column: TableColumn, patch: Partial<TableColumn>) => db.tableColumns.put({ ...column, ...patch })
+
+  const columnConfig = (c: TableColumn) => {
+    if (c.type === 'relation') {
+      return (
+        <div className="column-config" onClick={e => e.stopPropagation()}>
+          <select aria-label="Related table" value={c.relation?.tableId ?? ''} onChange={e => void updateColumn(c, { relation: { ...(c.relation ?? { multiple: true }), tableId: e.target.value } })}>
+            {(tables ?? []).map(t => (
+              <option key={t.id} value={t.id}>
+                → {t.name}
+              </option>
+            ))}
+          </select>
+          <label>
+            <input type="checkbox" checked={c.relation?.multiple !== false} onChange={e => void updateColumn(c, { relation: { tableId: c.relation?.tableId ?? c.tableId, multiple: e.target.checked } })} /> many
+          </label>
+        </div>
+      )
+    }
+    if (c.type === 'rollup') {
+      const relationColumns = (columns ?? []).filter(col => col.type === 'relation')
+      const relation = relationColumns.find(col => col.id === c.rollup?.relationColumnId)
+      const targetColumns = relation?.relation ? (lookup?.columnsByTable.get(relation.relation.tableId) ?? []).filter(col => col.type !== 'relation' && col.type !== 'rollup') : []
+      const fn = ROLLUP_FNS.find(f => f.id === c.rollup?.fn) ?? ROLLUP_FNS[0]
+      return (
+        <div className="column-config" onClick={e => e.stopPropagation()}>
+          <select aria-label="Rollup relation" value={c.rollup?.relationColumnId ?? ''} onChange={e => void updateColumn(c, { rollup: { ...(c.rollup ?? { fn: 'count' }), relationColumnId: e.target.value } })}>
+            <option value="">Pick a relation…</option>
+            {relationColumns.map(col => (
+              <option key={col.id} value={col.id}>
+                via {col.name}
+              </option>
+            ))}
+          </select>
+          <select aria-label="Rollup function" value={fn.id} onChange={e => void updateColumn(c, { rollup: { ...(c.rollup ?? { relationColumnId: '' }), fn: e.target.value as RollupFn } })}>
+            {ROLLUP_FNS.map(f => (
+              <option key={f.id} value={f.id}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+          {fn.needsColumn && (
+            <select aria-label="Rollup column" value={c.rollup?.targetColumnId ?? ''} onChange={e => void updateColumn(c, { rollup: { ...(c.rollup ?? { relationColumnId: '', fn: 'count' }), targetColumnId: e.target.value || undefined } })}>
+              <option value="">of column…</option>
+              {targetColumns.map(col => (
+                <option key={col.id} value={col.id}>
+                  {col.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )
+    }
+    return null
+  }
+
+  const relationCell = (r: TableRow, c: TableColumn) => {
+    if (!lookup || !c.relation) return <span className="rollup-cell">Choose a table above</span>
+    const links = linkedTitles(r, c, lookup)
+    const open = picker?.rowId === r.id && picker.columnId === c.id
+    const targetColumns = lookup.columnsByTable.get(c.relation.tableId) ?? []
+    const candidates = (lookup.rowsByTable.get(c.relation.tableId) ?? [])
+      .filter(row => row.id !== r.id || c.relation!.tableId !== r.tableId)
+      .map(row => ({ id: row.id, title: rowTitle(row, targetColumns) }))
+      .filter(row => !picker?.query || row.title.toLowerCase().includes(picker.query.toLowerCase()))
+    const linked = new Set(linkedIds(r.cells[c.id]))
+    return (
+      <div className="relation-cell">
+        {links.map(link => (
+          <span className="relation-chip" key={link.id} title={link.title}>
+            <span>{link.title}</span>
+            <button type="button" aria-label={`Unlink ${link.title}`} onClick={() => void setLink(r.id, c.id, link.id, false, c.relation?.multiple !== false)}>
+              ×
+            </button>
+          </span>
+        ))}
+        <button type="button" className="relation-add" aria-label={`Link ${c.name}`} onClick={() => setPicker(open ? null : { rowId: r.id, columnId: c.id, query: '' })}>
+          +
+        </button>
+        {open && (
+          <div className="relation-picker" role="dialog" aria-label={`Link ${c.name}`}>
+            <input type="search" autoFocus placeholder="Search rows…" aria-label="Search rows to link" value={picker.query} onChange={e => setPicker({ ...picker, query: e.target.value })} onKeyDown={e => e.key === 'Escape' && setPicker(null)} />
+            {candidates.length === 0 && <div className="relation-picker-empty">No rows to link yet. Add rows to the related table first.</div>}
+            {candidates.map(candidate => (
+              <label key={candidate.id}>
+                <input type="checkbox" checked={linked.has(candidate.id)} onChange={e => void setLink(r.id, c.id, candidate.id, e.target.checked, c.relation?.multiple !== false)} />
+                <span>{candidate.title}</span>
+              </label>
+            ))}
+            <footer>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPicker(null)}>
+                Done
+              </button>
+            </footer>
+          </div>
+        )}
+      </div>
+    )
   }
 
   const deleteTable = async (tableId: string) => {
@@ -272,7 +387,7 @@ export default function TablesView({ workspaceId }: { workspaceId: string }) {
           </button>
           <button
             className="btn btn-ghost btn-sm"
-            onClick={() => columns && rows && downloadText(`${safeFilename(activeTable.name)}.csv`, tableToCsv(columns, rows), 'text/csv;charset=utf-8')}
+            onClick={() => columns && rows && downloadText(`${safeFilename(activeTable.name)}.csv`, tableToCsv(columns, rows, lookup), 'text/csv;charset=utf-8')}
             title="Download as CSV"
           >
             ⬇ CSV
@@ -355,9 +470,7 @@ export default function TablesView({ workspaceId }: { workspaceId: string }) {
                         <select
                           className="text-xs opacity-50 bg-transparent border-none cursor-pointer"
                           value={c.type}
-                          onChange={async e => {
-                            await db.tableColumns.put({ ...c, type: e.target.value as TableColumn['type'] })
-                          }}
+                          onChange={e => void changeColumnType(c, e.target.value as TableColumn['type'])}
                           title="Column type"
                         >
                           <option value="text">Text</option>
@@ -366,6 +479,8 @@ export default function TablesView({ workspaceId }: { workspaceId: string }) {
                           <option value="date">Date</option>
                           <option value="checkbox">Checkbox</option>
                           <option value="url">URL</option>
+                          <option value="relation">Relation</option>
+                          <option value="rollup">Rollup</option>
                         </select>
                         <button
                           className="btn btn-ghost btn-sm opacity-50 hover:opacity-100"
@@ -377,6 +492,7 @@ export default function TablesView({ workspaceId }: { workspaceId: string }) {
                         </button>
                       </div>
                     </div>
+                    {columnConfig(c)}
                   </th>
                 ))}
                 <th style={{ width: 50 }}></th>
@@ -389,8 +505,12 @@ export default function TablesView({ workspaceId }: { workspaceId: string }) {
                     {rowIndex + 1}
                   </td>
                   {columns.map(c => (
-                    <td key={c.id}>
-                      {c.type === 'select' ? (
+                    <td key={c.id} style={c.type === 'relation' ? { overflow: 'visible' } : undefined}>
+                      {c.type === 'relation' ? (
+                        relationCell(r, c)
+                      ) : c.type === 'rollup' ? (
+                        <span className="rollup-cell">{lookup ? cellText(r, c, columns, lookup) || '—' : '…'}</span>
+                      ) : c.type === 'select' ? (
                         <select
                           className="w-full bg-transparent border-none cursor-pointer text-sm"
                           value={(r.cells[c.id] as string) ?? ''}
