@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Atlas Boards — double-click this file in Finder to launch
+# Atlas — double-click this file in Finder to launch
 # Your boards, tasks, calendar, and habits are saved in this browser at http://localhost:5173
 
 set -euo pipefail
@@ -10,7 +10,7 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$PROJECT_DIR"
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo "  Atlas Boards — local planner & mind map"
+echo "  Atlas — local planner, mind maps, notes, and docs"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
 echo "  Data is stored in your browser (IndexedDB)."
@@ -23,7 +23,7 @@ if [ ! -d "node_modules" ]; then
   echo ""
 fi
 
-echo "Starting Atlas Boards at http://localhost:5173"
+echo "Starting Atlas at http://localhost:5173"
 echo "Press Ctrl+C in this window to stop the server."
 echo ""
 

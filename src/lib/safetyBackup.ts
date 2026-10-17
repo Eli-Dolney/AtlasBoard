@@ -48,7 +48,7 @@ export async function createSafetyBackup(reason: SafetyBackupMeta['reason'], dow
 
   if (download) {
     const date = new Date(meta.createdAt).toISOString().slice(0, 10)
-    downloadBlob(blob, `atlas-family-backup-${date}.json`)
+    downloadBlob(blob, `atlas-backup-${date}.json`)
   }
 
   return meta

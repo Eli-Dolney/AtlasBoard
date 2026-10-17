@@ -269,7 +269,7 @@ function App() {
       >
         <div className="sidebar-header">
           <div className="sidebar-brand" onClick={() => navigate('dashboard')} style={{ cursor: 'pointer' }}>
-            <div className="sidebar-brand-icon">AH</div>
+            <img className="sidebar-brand-icon" src={`${import.meta.env.BASE_URL}atlas-home-icon.svg`} alt="" />
             <span>atlas<span className="brand-caption">a little space for everything</span></span>
           </div>
         </div>

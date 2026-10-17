@@ -92,7 +92,7 @@ export default function BoardMenus({
   return (
       <div ref={topbarRef} className={`topbar ${showUI ? '' : 'hidden'}`}>
         <div className="brand">
-          <span>Atlas Boards</span>
+          <span>Atlas</span>
         </div>
         <div className="flex-1 px-4" style={{minWidth:180}}>
           <input aria-label="Board title" className="title-input" value={title} onChange={e => setTitle(e.target.value)} />

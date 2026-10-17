@@ -1,6 +1,6 @@
-# 📖 Atlas Boards - Complete Usage Guide
+# 📖 Atlas - Complete Usage Guide
 
-This guide covers all features of Atlas Boards and how to use them effectively.
+This guide covers all features of Atlas and how to use them effectively.
 
 ## Table of Contents
 
@@ -32,7 +32,7 @@ This guide covers all features of Atlas Boards and how to use them effectively.
 
 ### Daily Use on Mac (Recommended)
 
-Atlas Boards is designed to be your daily-driver productivity app. A start script is included so you can launch with one click every morning:
+Atlas is designed to be your daily-driver productivity app. A start script is included so you can launch with one click every morning:
 
 1. **Double-click** `scripts/start-atlas.command` in Finder (or from your Dock)
 2. The script installs dependencies if needed, starts the dev server on port 5173, and opens your browser automatically
@@ -41,14 +41,14 @@ Atlas Boards is designed to be your daily-driver productivity app. A start scrip
 **Important rules for keeping your data intact:**
 
 - **Always use the same browser** (e.g. always Chrome, or always Safari). Each browser has its own separate IndexedDB database.
-- **Always use the same URL** — `http://localhost:5173`. The server port is pinned to 5173, so your data is always at the same browser origin. If you see an error about the port being in use, close the other Atlas Boards terminal first.
+- **Always use the same URL** — `http://localhost:5173`. The server port is pinned to 5173, so your data is always at the same browser origin. If you see an error about the port being in use, close the other Atlas terminal first.
 - **Do not clear site data** for `localhost` in your browser settings — this deletes IndexedDB, which is where all your data lives.
 - **Do not use Private/Incognito mode** for daily use — some browsers limit or discard IndexedDB storage in private windows.
 - **Back up regularly** — go to Settings > Data & Backup > Export to download a JSON backup. Keep these files somewhere safe (iCloud, external drive, etc.).
 
 **Optional: Launch at login**
 
-Drag `scripts/start-atlas.command` into **System Settings > General > Login Items** to have Atlas Boards start automatically when you log into your Mac.
+Drag `scripts/start-atlas.command` into **System Settings > General > Login Items** to have Atlas start automatically when you log into your Mac.
 
 ### Navigation
 

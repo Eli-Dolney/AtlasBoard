@@ -40,7 +40,7 @@ export async function seedStarterWorkspace(
     id: workspaceId,
     name: 'My Workspace',
     color: '#6366f1',
-    icon: 'AB',
+    icon: 'A',
     lastModified: now,
   })
 

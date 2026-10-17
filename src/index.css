@@ -187,6 +187,7 @@ body {
 .sidebar-brand-icon {
   width: 32px;
   height: 32px;
+  object-fit: cover;
   background: linear-gradient(135deg, var(--brand-primary), var(--brand-secondary));
   border-radius: var(--radius-md);
   display: flex;

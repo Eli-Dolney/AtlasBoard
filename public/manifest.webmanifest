@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Atlas Home",
-  "short_name": "Atlas Home",
-  "description": "A private family calendar, task planner, and home dashboard.",
+  "name": "Atlas",
+  "short_name": "Atlas",
+  "description": "A private planner, mind maps, tasks, notes, and documents that live on your device.",
   "start_url": "./#/dashboard",
   "scope": "./",
   "display": "standalone",

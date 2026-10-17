@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atlas-home-v1.2-shared'
+const CACHE_NAME = 'atlas-v1.3'
 const APP_SHELL = ['./', './manifest.webmanifest', './atlas-home-192.png', './atlas-home-512.png']
 
 self.addEventListener('install', event => {
@@ -9,7 +9,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(key => key.startsWith('atlas-home-') && key !== CACHE_NAME).map(key => caches.delete(key))),
+      Promise.all(keys.filter(key => (key.startsWith('atlas-home-') || key.startsWith('atlas-')) && key !== CACHE_NAME).map(key => caches.delete(key))),
     ),
   )
   self.clients.claim()

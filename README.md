@@ -1,4 +1,6 @@
-# Atlas Boards — Premium Local Mind Map & Planner
+# Atlas — a little space for everything
+
+> The project lives at github.com/Eli-Dolney/AtlasBoard and the npm package is still `atlas-boards`; the app itself is simply **Atlas**.
 
 ## Personal workspace
 
@@ -16,7 +18,7 @@ The personal app now brings together Today, Inbox & Ideas, Projects, Tasks, Cale
 - **Deep work:** choose a task in Focus, set a work or break duration, and start. The clock survives navigation and reload, uses elapsed time, and pauses between work/break sessions. Ending early saves only the time spent. Track your daily goal, last seven days, task totals, and session history. A closed app cannot display a completion alert; reopening reconciles the elapsed session.
 - **Storage:** everything in personal mode stays on the current device and browser/origin. Phone notes and external calendars do not automatically sync. Settings → Data & Backup exports all planner and focus data. Previous-version backups are supported; restoration preserves an undo backup first.
 - **Sync between devices, no account:** Settings → Data & Backup → **Sync between your devices** lets you pick a folder that iCloud Drive, Dropbox, Syncthing, or a shared drive already keeps in sync (desktop app, or Chrome/Edge via the folder picker). Atlas mirrors its database into a Yjs document (one shared map per table, last write wins per field), keeps that document locally, and each device writes only its own snapshot file under `devices/` while merging the others' snapshots, so two devices never fight over one file and edits from both sides are kept. Images travel as files under `attachments/`. The header pill shows "Synced across devices" and Settings lists the other devices seen. Browsers ask for folder permission again each session; the Settings card offers Reconnect. Turning sync off forgets the document so nothing deleted meanwhile can come back later.
-- **Keeping data safe:** Atlas asks the browser for persistent storage so local data is not evicted, and Settings → Data & Backup shows whether that protection was granted. The desktop app writes a complete JSON backup to `~/Documents/Atlas Home Backups` twice a day (newest 14 kept; folder is changeable). **Export as Markdown & CSV** bundles documents, notes, journals, ideas, projects, task lists, and mind-map outlines as Markdown plus tables as CSV, and each document, note, and table also has its own download button.
+- **Keeping data safe:** Atlas asks the browser for persistent storage so local data is not evicted, and Settings → Data & Backup shows whether that protection was granted. The desktop app writes a complete JSON backup to `~/Documents/Atlas Backups` twice a day (newest 14 kept; folder is changeable). **Export as Markdown & CSV** bundles documents, notes, journals, ideas, projects, task lists, and mind-map outlines as Markdown plus tables as CSV, and each document, note, and table also has its own download button.
 
 Validation: `npm test`, `npm run lint`, `npm run type-check`, and `npm run build`. `npm run test:smoke` drives the real app in Chrome (Playwright) through creating a task, writing a document, editing a mind map outline, and reloading to check everything persists; it starts its own Vite server on port 5199. With the local development server running, `node scripts/verify-planner.mjs` checks the connected workflow in an isolated Chrome profile and saves screenshots under `/tmp/atlas-planner-qa`. Set `ATLAS_PLANNER_URL` to test a different preview URL.
 
@@ -34,11 +36,11 @@ Atlas now includes an invite-only, self-hosted server for live shared boards, ta
 
 **[Try the live demo](https://eli-dolney.github.io/AtlasBoard/)** · **[Run locally](#-quick-start)** · MIT licensed
 
-**[Open and install Atlas Home](https://eli-dolney.github.io/AtlasBoard/)** — no Terminal required.
+**[Open and install Atlas](https://eli-dolney.github.io/AtlasBoard/)** — no Terminal required.
 
 ## 🚀 Overview
 
-Atlas Boards is a powerful, local-first productivity workspace that combines the best of mind mapping, note-taking, task management, and knowledge organization. Built for privacy-conscious users who want professional-grade tools without cloud dependencies.
+Atlas is a local-first productivity workspace that combines the best of mind mapping, note-taking, task management, and knowledge organization. Built for privacy-conscious users who want professional-grade tools without cloud dependencies.
 
 ### Safe family trial
 
@@ -157,9 +159,9 @@ The Home dashboard can be tested without connecting to or changing an existing c
 
 ### Install the app on a Mac (easiest)
 
-1. Open [Atlas Home](https://eli-dolney.github.io/AtlasBoard/) in Google Chrome.
-2. Click **Install app** inside Atlas Home. If the button is not visible, click Chrome's install icon at the right side of the address bar.
-3. Confirm **Install**. Atlas Home is added to Applications and can be kept in the Dock like a normal app.
+1. Open [Atlas](https://eli-dolney.github.io/AtlasBoard/) in Google Chrome.
+2. Click **Install app** inside Atlas. If the button is not visible, click Chrome's install icon at the right side of the address bar.
+3. Confirm **Install**. Atlas is added to Applications and can be kept in the Dock like a normal app.
 
 Updates keep the app's local data. Use **Settings → Data & Backup → Download / share copy** before moving to another computer or changing browsers.
 
@@ -327,4 +329,4 @@ Built with ❤️ for privacy-focused productivity enthusiasts.
 
 ---
 
-**Atlas Boards** - Your complete local productivity ecosystem. No servers, no subscriptions, no compromises. 🚀
+**Atlas** - Your complete local productivity ecosystem. No servers, no subscriptions, no compromises. 🚀

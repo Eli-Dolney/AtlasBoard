@@ -160,7 +160,7 @@ export async function buildMarkdownArchive(workspaceId: string) {
   const readme = [
     '# Atlas export',
     '',
-    `Exported ${new Date().toLocaleString()} from Atlas Boards.`,
+    `Exported ${new Date().toLocaleString()} from Atlas.`,
     '',
     'Documents, notes, journal entries, ideas, and projects are Markdown files with YAML front matter.',
     'Task lists and mind maps are Markdown outlines (maps also as OPML for other mind-map apps). Tables are CSV. Images are in attachments/.',

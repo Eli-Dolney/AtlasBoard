@@ -485,7 +485,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                   Theme
                 </h3>
                 <p className="text-sm mb-4" style={{ color: 'var(--text-tertiary)' }}>
-                  Choose how Atlas Boards looks on your device.
+                  Choose how Atlas looks on your device.
                 </p>
                 <div className="theme-toggle-group">
                   {(
@@ -519,20 +519,15 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             <div className="space-y-6">
               {/* About */}
               <div className="text-center py-4">
-                <div 
-                  className="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-white font-bold text-2xl mb-4"
-                  style={{ background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-secondary))' }}
-                >
-                  AB
-                </div>
+                <img src={`${import.meta.env.BASE_URL}atlas-home-icon.svg`} alt="" className="w-16 h-16 mx-auto rounded-2xl mb-4" />
                 <h2 className="text-xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>
-                  Atlas Boards
+                  Atlas
                 </h2>
                 <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                  Your personal mind map & productivity hub
+                  A little space for everything: mind maps, tasks, notes, docs, and plans that stay on your device.
                 </p>
                 <p className="text-xs mt-2" style={{ color: 'var(--text-tertiary)' }}>
-                  Version 1.0.0
+                  Version {__APP_VERSION__}
                 </p>
               </div>
 
@@ -544,7 +539,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   {[
                     { icon: '🧠', text: 'Mind Maps' },
-                    { icon: '✅', text: 'Tasks & Kanban' },
+                    { icon: '✅', text: 'Tasks & Boards' },
                     { icon: '📊', text: 'Tables' },
                     { icon: '📅', text: 'Calendar' },
                     { icon: '📝', text: 'Notes' },

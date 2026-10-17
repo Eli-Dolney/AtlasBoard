@@ -2,7 +2,13 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell } = require('e
 const fs = require('node:fs/promises')
 const path = require('node:path')
 
-app.setName('Atlas Home')
+app.setName('Atlas')
+
+// Earlier builds were named "Atlas Home"; keep using that profile folder so
+// nobody loses their local database when the app is renamed.
+const legacyUserData = path.join(app.getPath('appData'), 'Atlas Home')
+const currentUserData = path.join(app.getPath('appData'), 'Atlas')
+if (require('node:fs').existsSync(legacyUserData) && !require('node:fs').existsSync(currentUserData)) app.setPath('userData', legacyUserData)
 
 // ---------- Automatic backups ----------
 // The renderer exports the whole IndexedDB as JSON; this side writes it to a
@@ -10,7 +16,11 @@ app.setName('Atlas Home')
 const KEEP_BACKUPS = 14
 const BACKUP_PATTERN = /^atlas-backup-\d{4}-\d{2}-\d{2}-\d{4}\.json$/
 const settingsFile = () => path.join(app.getPath('userData'), 'atlas-desktop-settings.json')
-const defaultBackupFolder = () => path.join(app.getPath('documents'), 'Atlas Home Backups')
+// Keep an existing "Atlas Home Backups" folder; new installs use "Atlas Backups".
+const defaultBackupFolder = () => {
+  const legacy = path.join(app.getPath('documents'), 'Atlas Home Backups')
+  return require('node:fs').existsSync(legacy) ? legacy : path.join(app.getPath('documents'), 'Atlas Backups')
+}
 
 async function readSettings() {
   try {
@@ -187,7 +197,7 @@ function createWindow() {
     height: 940,
     minWidth: 940,
     minHeight: 640,
-    title: 'Atlas Home',
+    title: 'Atlas',
     backgroundColor: '#f8fafc',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -220,7 +230,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       ...(process.platform === 'darwin'
-        ? [{ label: 'Atlas Home', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'quit' }] }]
+        ? [{ label: 'Atlas', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'quit' }] }]
         : []),
       { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
       { label: 'View', submenu: [{ role: 'reload' }, { role: 'togglefullscreen' }] },

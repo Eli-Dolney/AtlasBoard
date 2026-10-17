@@ -2,7 +2,7 @@
   "name": "atlas-boards",
   "version": "1.1.1",
   "main": "electron/main.cjs",
-  "description": "Privacy-first local productivity workspace - Mind mapping, tasks, notes, habits, goals, and more",
+  "description": "Atlas: a privacy-first local workspace for mind maps, tasks, notes, docs, habits, goals, and planning",
   "type": "module",
   "repository": {
     "type": "git",
@@ -98,7 +98,7 @@
   },
   "build": {
     "appId": "com.elidolney.atlashome",
-    "productName": "Atlas Home",
+    "productName": "Atlas",
     "asar": true,
     "directories": {
       "output": "release",
@@ -112,7 +112,7 @@
     "mac": {
       "category": "public.app-category.productivity",
       "icon": "build/icon.svg",
-      "artifactName": "Atlas-Home-${version}-${arch}.${ext}",
+      "artifactName": "Atlas-${version}-${arch}.${ext}",
       "target": [
         {
           "target": "dmg",

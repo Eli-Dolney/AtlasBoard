@@ -135,18 +135,13 @@ export function WelcomeScreen({ onSelectTemplate, onDismiss }: WelcomeScreenProp
         {/* Header */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-3 mb-4">
-            <div 
-              className="w-12 h-12 rounded-xl flex items-center justify-center text-white font-bold text-xl"
-              style={{ background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-secondary))' }}
-            >
-              AB
-            </div>
+            <img src={`${import.meta.env.BASE_URL}atlas-home-icon.svg`} alt="" className="w-12 h-12 rounded-xl" />
             <h1 className="text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>
-              Atlas Boards
+              Atlas
             </h1>
           </div>
           <p className="text-lg" style={{ color: 'var(--text-secondary)' }}>
-            Premium mind mapping, planner, calendar & tasks — 100% free & local
+            Mind maps, planner, calendar, tasks, notes, and docs. Free, and yours alone.
           </p>
           <p className="text-sm mt-2" style={{ color: 'var(--text-tertiary)' }}>
             Your data stays in this browser. No account, no cloud, no tracking.

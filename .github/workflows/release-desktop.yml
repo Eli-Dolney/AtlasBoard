@@ -1,4 +1,4 @@
-name: Release Atlas Home desktop app
+name: Release Atlas desktop app
 
 on:
   workflow_dispatch:
@@ -38,7 +38,7 @@ jobs:
           gh release create "${{ inputs.tag }}"
           release/*.dmg release/*.zip
           --repo "$GITHUB_REPOSITORY"
-          --title "Atlas Home ${{ inputs.tag }}"
+          --title "Atlas ${{ inputs.tag }}"
           --notes-file .github/release-notes.md
         env:
           GH_TOKEN: ${{ github.token }}
