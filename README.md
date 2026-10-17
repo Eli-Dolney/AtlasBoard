@@ -18,7 +18,7 @@ The personal app now brings together Today, Inbox & Ideas, Projects, Tasks, Cale
 - **Sync between devices, no account:** Settings → Data & Backup → **Sync between your devices** lets you pick a folder that iCloud Drive, Dropbox, Syncthing, or a shared drive already keeps in sync (desktop app, or Chrome/Edge via the folder picker). Atlas mirrors its database into a Yjs document (one shared map per table, last write wins per field), keeps that document locally, and each device writes only its own snapshot file under `devices/` while merging the others' snapshots, so two devices never fight over one file and edits from both sides are kept. Images travel as files under `attachments/`. The header pill shows "Synced across devices" and Settings lists the other devices seen. Browsers ask for folder permission again each session; the Settings card offers Reconnect. Turning sync off forgets the document so nothing deleted meanwhile can come back later.
 - **Keeping data safe:** Atlas asks the browser for persistent storage so local data is not evicted, and Settings → Data & Backup shows whether that protection was granted. The desktop app writes a complete JSON backup to `~/Documents/Atlas Home Backups` twice a day (newest 14 kept; folder is changeable). **Export as Markdown & CSV** bundles documents, notes, journals, ideas, projects, task lists, and mind-map outlines as Markdown plus tables as CSV, and each document, note, and table also has its own download button.
 
-Validation: `npm test`, `npm run lint`, and `npm run build`. With the local development server running, `node scripts/verify-planner.mjs` checks the connected workflow in an isolated Chrome profile and saves screenshots under `/tmp/atlas-planner-qa`. Set `ATLAS_PLANNER_URL` to test a different preview URL.
+Validation: `npm test`, `npm run lint`, `npm run type-check`, and `npm run build`. `npm run test:smoke` drives the real app in Chrome (Playwright) through creating a task, writing a document, editing a mind map outline, and reloading to check everything persists; it starts its own Vite server on port 5199. With the local development server running, `node scripts/verify-planner.mjs` checks the connected workflow in an isolated Chrome profile and saves screenshots under `/tmp/atlas-planner-qa`. Set `ATLAS_PLANNER_URL` to test a different preview URL.
 
 ## Optional shared projects
 
@@ -238,7 +238,13 @@ src/
 │   │   ├── DashboardPage.tsx
 │   │   └── DashboardCard.tsx
 │   ├── boards/         # Mind mapping canvas
-│   │   ├── BoardCanvas.tsx    # Main canvas component
+│   │   ├── BoardCanvas.tsx    # Canvas: state, callbacks, React Flow
+│   │   ├── BoardMenus.tsx     # Top bar and Insert/Templates/File/Edit/Layout/Help menus
+│   │   ├── BoardInspector.tsx # Right panel: node properties and knowledge links
+│   │   ├── BoardLeftbar.tsx   # Zoom, view toggles, alignment
+│   │   ├── OutlinePanel.tsx   # Outline mode editor
+│   │   ├── useBoardDocument.ts / useBoardHistory.ts  # Load, autosave, undo/redo
+│   │   ├── boardLayouts.ts / boardTypes.ts           # Pure layouts and shared types
 │   │   ├── EditableNode.tsx   # Editable text nodes
 │   │   ├── NoteNode.tsx       # Rich text note nodes
 │   │   ├── ChecklistNode.tsx  # Checklist nodes

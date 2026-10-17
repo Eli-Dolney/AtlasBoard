@@ -1,7 +1,7 @@
 import './index.css'
 import './planner.css'
 import { ensurePlanner } from './lib/planner'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import React, { lazy, Suspense, useEffect, useState } from 'react'
 import AreaFilter from './components/AreaFilter'
 import { db } from './lib/db'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -13,6 +13,7 @@ import type { SearchResult } from './lib/search'
 import { openAtlasItem } from './lib/navigation'
 import { createMindMapForTemplate } from './lib/mindmapCreation'
 import { useSyncStatus } from './lib/sync/syncManager'
+import { ROUTES, routeFromHash, type Route } from './lib/routes'
 
 const ProjectsPage = lazy(() => import('./features/planner/ProjectsPage'))
 const InboxPage = lazy(() => import('./features/planner/InboxPage'))
@@ -41,7 +42,6 @@ const SettingsModal = lazy(() => import('./components/SettingsModal').then(modul
 const PomodoroTimer = lazy(() => import('./components/PomodoroTimer').then(module => ({default:module.PomodoroTimer})))
 const RewardToast = lazy(() => import('./components/RewardToast'))
 
-type Route = 'projects' | 'inbox' | 'journal' | 'review' | 'categories' | 'dashboard' | 'overview' | 'mind' | 'tables' | 'tasks' | 'graph' | 'templates' | 'notes' | 'calendar' | 'focus' | 'habits' | 'goals' | 'gantt' | 'gallery' | 'docs'
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -101,25 +101,7 @@ function App() {
     window.addEventListener('beforeinstallprompt', onInstallPrompt)
     return () => window.removeEventListener('beforeinstallprompt', onInstallPrompt)
   }, [])
-  const [route, setRoute] = useState<Route>(() => {
-    const hash = (window.location.hash || '').replace(/^#\/?/, '')
-    for (const name of ['inbox', 'projects', 'journal', 'review', 'categories'] as const) if (hash.startsWith(name)) return name
-    if (hash.startsWith('tables')) return 'tables'
-    if (hash.startsWith('tasks')) return 'tasks'
-    if (hash.startsWith('graph')) return 'graph'
-    if (hash.startsWith('mind')) return 'mind'
-    if (hash.startsWith('templates')) return 'templates'
-    if (hash.startsWith('notes')) return 'notes'
-    if (hash.startsWith('calendar')) return 'calendar'
-    if (hash.startsWith('focus')) return 'focus'
-    if (hash.startsWith('habits')) return 'habits'
-    if (hash.startsWith('goals')) return 'goals'
-    if (hash.startsWith('gantt')) return 'gantt'
-    if (hash.startsWith('gallery')) return 'gallery'
-    if (hash.startsWith('docs')) return 'docs'
-    if (hash.startsWith('overview')) return 'overview'
-    return 'dashboard'
-  })
+  const [route, setRoute] = useState<Route>(() => routeFromHash(window.location.hash))
 
   const navigate = (to: Route) => {
     window.location.hash = `/${to}`
@@ -127,29 +109,7 @@ function App() {
   }
 
   useEffect(() => {
-    const onHash = () => {
-      const hash = (window.location.hash || '').replace(/^#\/?/, '')
-      if (hash.startsWith('inbox')) setRoute('inbox')
-      else if (hash.startsWith('projects')) setRoute('projects')
-      else if (hash.startsWith('journal')) setRoute('journal')
-      else if (hash.startsWith('review')) setRoute('review')
-      else if (hash.startsWith('categories')) setRoute('categories')
-      else if (hash.startsWith('tables')) setRoute('tables')
-      else if (hash.startsWith('tasks')) setRoute('tasks')
-      else if (hash.startsWith('graph')) setRoute('graph')
-      else if (hash.startsWith('mind')) setRoute('mind')
-      else if (hash.startsWith('templates')) setRoute('templates')
-      else if (hash.startsWith('notes')) setRoute('notes')
-      else if (hash.startsWith('calendar')) setRoute('calendar')
-      else if (hash.startsWith('focus')) setRoute('focus')
-      else if (hash.startsWith('habits')) setRoute('habits')
-      else if (hash.startsWith('goals')) setRoute('goals')
-      else if (hash.startsWith('gantt')) setRoute('gantt')
-      else if (hash.startsWith('gallery')) setRoute('gallery')
-      else if (hash.startsWith('docs')) setRoute('docs')
-      else if (hash.startsWith('overview')) setRoute('overview')
-      else setRoute('dashboard')
-    }
+    const onHash = () => setRoute(routeFromHash(window.location.hash))
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
@@ -235,49 +195,63 @@ function App() {
     { id: 'toggle-sidebar', label: 'Toggle Sidebar', hint: 'Cmd+B', run: () => setSidebarOpen(v => !v) },
   ]
 
-  const getPageTitle = () => {
-    switch (route) {
-      case 'projects': return 'Projects'
-      case 'inbox': return 'Inbox & Ideas'
-      case 'journal': return 'Journal'
-      case 'review': return 'Weekly review'
-      case 'categories': return 'Categories'
-      case 'dashboard':
-        return 'Today'
-      case 'overview':
-        return 'Overview'
-      case 'mind':
-        return 'Mind Map'
-      case 'tasks':
-        return 'Tasks'
-      case 'tables':
-        return 'Tables'
-      case 'graph':
-        return 'Graph View'
-      case 'calendar':
-        return 'Calendar'
-      case 'notes':
-        return 'Notes'
-      case 'templates':
-        return 'Templates'
-      case 'focus':
-        return 'Focus Timer'
-      case 'habits':
-        return 'Habits'
-      case 'goals':
-        return 'Goals'
-      case 'gantt':
-        return 'Timeline'
-      case 'gallery':
-        return 'Gallery'
-      case 'docs':
-        return 'Documents'
-      default:
-        return 'Atlas Boards'
-    }
-  }
+  const pageTitle = ROUTES[route]
 
   const showHeader = route !== 'mind'
+
+  const fill = (child: React.ReactNode) => <div style={{ height: '100%' }}>{child}</div>
+  const padded = (child: React.ReactNode, full = false) => <div className="p-6" style={full ? { height: '100%' } : undefined}>{child}</div>
+  const views: Record<Route, () => React.ReactNode> = {
+    inbox: () => <InboxPage workspaceId={workspaceId} />,
+    projects: () => <ProjectsPage workspaceId={workspaceId} />,
+    journal: () => <JournalPage workspaceId={workspaceId} />,
+    review: () => <WeeklyReviewPage workspaceId={workspaceId} selectedAreas={selectedAreas} />,
+    categories: () => <Categories workspaceId={workspaceId} />,
+    dashboard: () => <TodayPage workspaceId={workspaceId} selectedAreas={selectedAreas} onNavigate={r => navigate(r as Route)} />,
+    overview: () => <DashboardPage workspaceId={workspaceId} onNavigate={r => navigate(r as Route)} />,
+    mind: () => (
+      <div style={{ height: '100%', position: 'relative' }}>
+        <MindMapsPage
+          workspaceId={workspaceId}
+          selectedAreas={selectedAreas}
+          onOpenTools={t => {
+            const target = ({ kanban: 'tasks', tables: 'tables', calendar: 'calendar', notes: 'notes', docs: 'docs', goals: 'goals' } as const)[t]
+            if (target) navigate(target)
+          }}
+        />
+        {!sidebarOpen && (
+          <button className="btn btn-secondary btn-icon" style={{ position: 'absolute', left: 16, bottom: 16, zIndex: 50 }} onClick={() => setSidebarOpen(true)} title="Show Sidebar (⌘B)">
+            ☰
+          </button>
+        )}
+      </div>
+    ),
+    tables: () => padded(<TablesView workspaceId={workspaceId} />),
+    tasks: () => <TasksPage workspaceId={workspaceId} />,
+    graph: () => fill(<GraphPage workspaceId={workspaceId} />),
+    calendar: () => padded(<CalendarPage workspaceId={workspaceId} selectedAreas={selectedAreas} />, true),
+    notes: () => fill(<NotesPage workspaceId={workspaceId} />),
+    templates: () => padded(<TemplatesPage onSelectTemplate={handleTemplateSelect} />),
+    focus: () => <FocusPage workspaceId={workspaceId} />,
+    habits: () => <HabitsPage workspaceId={workspaceId} />,
+    goals: () => <GoalsPage workspaceId={workspaceId} />,
+    gantt: () =>
+      padded(
+        <>
+          <h1 className="text-2xl font-bold mb-4">Timeline View</h1>
+          <GanttView workspaceId={workspaceId} />
+        </>,
+        true
+      ),
+    gallery: () =>
+      padded(
+        <>
+          <h1 className="text-2xl font-bold mb-4">Gallery View</h1>
+          <GalleryView workspaceId={workspaceId} />
+        </>
+      ),
+    docs: () => fill(<DocsPage workspaceId={workspaceId} />),
+  }
 
   return (
     <AreaSelectionProvider selected={selectedAreas}><div className="app-shell">
@@ -368,7 +342,7 @@ function App() {
                 {route !== 'dashboard' && (
                   <>
                     <span className="breadcrumb-separator">/</span>
-                    <span className="breadcrumb-item active">{getPageTitle()}</span>
+                    <span className="breadcrumb-item active">{pageTitle}</span>
                   </>
                 )}
               </div>
@@ -412,115 +386,7 @@ function App() {
 
         {/* Main Body */}
         <Suspense fallback={<div className="page-loading"><span>Loading your workspace…</span></div>}><main className="main-body">
-          {route === 'inbox' && <InboxPage workspaceId={workspaceId}/>}
-          {route === 'projects' && <ProjectsPage workspaceId={workspaceId}/>}
-          {route === 'journal' && <JournalPage workspaceId={workspaceId}/>}
-          {route === 'review' && <WeeklyReviewPage workspaceId={workspaceId} selectedAreas={selectedAreas}/>}
-          {route === 'categories' && <Categories workspaceId={workspaceId}/>}
-          {route === 'dashboard' && (
-            <TodayPage workspaceId={workspaceId} selectedAreas={selectedAreas} onNavigate={r => navigate(r as Route)} />
-          )}
-
-          {route === 'overview' && (
-            <DashboardPage workspaceId={workspaceId} onNavigate={r => navigate(r as Route)} />
-          )}
-
-          {route === 'mind' && (
-            <div style={{ height: '100%', position: 'relative' }}>
-              <MindMapsPage
-                workspaceId={workspaceId}
-                selectedAreas={selectedAreas}
-                onOpenTools={t => {
-                  if (t === 'kanban') navigate('tasks')
-                  if (t === 'tables') navigate('tables')
-                  if (t === 'calendar') navigate('calendar')
-                  if (t === 'notes') navigate('notes')
-                  if (t === 'docs') navigate('docs')
-                  if (t === 'goals') navigate('goals')
-                }}
-              />
-              {/* Floating sidebar toggle for mind map view */}
-              {!sidebarOpen && (
-                <button
-                  className="btn btn-secondary btn-icon"
-                  style={{
-                    position: 'absolute',
-                    left: 16,
-                    bottom: 16,
-                    zIndex: 50,
-                  }}
-                  onClick={() => setSidebarOpen(true)}
-                  title="Show Sidebar (⌘B)"
-                >
-                  ☰
-                </button>
-              )}
-            </div>
-          )}
-
-          {route === 'tables' && (
-            <div className="p-6">
-              <TablesView workspaceId={workspaceId} />
-            </div>
-          )}
-
-          {route === 'tasks' && <TasksPage workspaceId={workspaceId} />}
-
-          {route === 'graph' && (
-            <div style={{ height: '100%' }}>
-              <GraphPage workspaceId={workspaceId} />
-            </div>
-          )}
-
-          {route === 'calendar' && (
-            <div className="p-6" style={{ height: '100%' }}>
-              <CalendarPage workspaceId={workspaceId} selectedAreas={selectedAreas} />
-            </div>
-          )}
-
-          {route === 'notes' && (
-            <div style={{ height: '100%' }}>
-              <NotesPage workspaceId={workspaceId} />
-            </div>
-          )}
-
-          {route === 'templates' && (
-            <div className="p-6">
-              <TemplatesPage onSelectTemplate={handleTemplateSelect} />
-            </div>
-          )}
-
-          {route === 'focus' && (
-            <FocusPage workspaceId={workspaceId} />
-          )}
-
-          {route === 'habits' && (
-            <HabitsPage workspaceId={workspaceId} />
-          )}
-
-          {route === 'goals' && (
-            <GoalsPage workspaceId={workspaceId} />
-          )}
-
-          {route === 'gantt' && (
-            <div className="p-6" style={{ height: '100%' }}>
-              <h1 className="text-2xl font-bold mb-4">Timeline View</h1>
-              <GanttView workspaceId={workspaceId} />
-            </div>
-          )}
-
-          {route === 'gallery' && (
-            <div className="p-6">
-              <h1 className="text-2xl font-bold mb-4">Gallery View</h1>
-              <GalleryView workspaceId={workspaceId} />
-            </div>
-          )}
-
-          {route === 'docs' && (
-            <div style={{ height: '100%' }}>
-              <DocsPage workspaceId={workspaceId} />
-            </div>
-          )}
+          {views[route]()}
         </main></Suspense>
       </div>
 

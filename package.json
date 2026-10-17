@@ -42,6 +42,7 @@
     "server": "tsx server/index.ts",
     "test:server": "node --import tsx --test server/*.test.ts",
     "test:collaboration": "playwright test",
+    "test:smoke": "playwright test -c playwright.smoke.config.ts",
     "shared:start": "bash scripts/shared/start.command",
     "shared:stop": "bash scripts/shared/stop.command",
     "shared:backup": "bash scripts/shared/backup.command"

@@ -109,10 +109,12 @@ export function parseOutlineFile(name: string, text: string): OutlineItem[] {
 }
 
 // ---------- Graph <-> outline ----------
-// Raw text of a node; empty when the node has no label yet (exports print "Untitled").
+// Raw text of a node; empty when the node has no label yet (exports print
+// "Untitled"). Labels are returned untrimmed: the outliner shows them in a
+// controlled input, and trimming there would eat the space you just typed.
 export function nodeText(node: GraphNode): string {
   const data = dataOf(node)
-  if (typeof data.label === 'string') return data.label.trim()
+  if (typeof data.label === 'string') return data.label
   if (typeof data.text === 'string' && data.text.trim()) return stripHtml(data.text)
   return node.type && node.type !== 'editable' ? node.type[0].toUpperCase() + node.type.slice(1) : ''
 }
