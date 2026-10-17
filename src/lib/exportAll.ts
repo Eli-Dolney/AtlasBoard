@@ -1,6 +1,7 @@
 import { db, type Doc } from './db'
 import { ZipWriter } from './zip'
-import { htmlToMarkdown, markdownDocument, safeFilename } from './markdown'
+import { htmlToMarkdown, markdownDocument, safeFilename, type MarkdownOptions } from './markdown'
+import { extensionForType } from './attachments'
 import { tableToCsv } from './csv'
 
 type FlowNode = { id: string; data?: { label?: string; text?: string } }
@@ -64,13 +65,28 @@ export async function buildMarkdownArchive(workspaceId: string) {
   const summary: Record<string, number> = {}
   const count = (key: string) => (summary[key] = (summary[key] ?? 0) + 1)
 
+  // Images go in attachments/; each Markdown file links to them relative to its folder.
+  const attachments = await db.attachments.where('workspaceId').equals(workspaceId).toArray()
+  const attachmentFile = new Map(attachments.map(a => [a.id, `attachments/${a.id}.${extensionForType(a.type)}`]))
+  for (const attachment of attachments) {
+    zip.add(attachmentFile.get(attachment.id)!, new Uint8Array(await attachment.blob.arrayBuffer()), new Date(attachment.createdAt))
+    count('images')
+  }
+  const imagesFrom = (depth: number): MarkdownOptions => ({
+    imagePath: id => {
+      const file = attachmentFile.get(id)
+      return file ? `${'../'.repeat(depth)}${file}` : null
+    },
+  })
+
   const docs = await db.docs.where('workspaceId').equals(workspaceId).toArray()
   const docsById = new Map(docs.map(d => [d.id, d]))
   for (const doc of docs) {
-    const folder = ['docs', ...docPath(doc, docsById)].join('/')
+    const parts = ['docs', ...docPath(doc, docsById)]
+    const folder = parts.join('/')
     zip.add(
       `${folder}/${safeFilename(doc.title)}.md`,
-      markdownDocument({ title: doc.title, created: doc.createdAt, updated: doc.updatedAt, area: area(doc.areaId), favorite: doc.isFavorite ? 'true' : undefined }, doc.content),
+      markdownDocument({ title: doc.title, created: doc.createdAt, updated: doc.updatedAt, area: area(doc.areaId), favorite: doc.isFavorite ? 'true' : undefined }, doc.content, imagesFrom(parts.length)),
       new Date(doc.updatedAt)
     )
     count('docs')
@@ -79,7 +95,7 @@ export async function buildMarkdownArchive(workspaceId: string) {
   for (const note of await db.notes.where('workspaceId').equals(workspaceId).toArray()) {
     zip.add(
       `notes/${safeFilename(note.title)}.md`,
-      markdownDocument({ title: note.title, created: note.createdAt, updated: note.updatedAt, tags: note.tags, area: area(note.areaId) }, note.content),
+      markdownDocument({ title: note.title, created: note.createdAt, updated: note.updatedAt, tags: note.tags, area: area(note.areaId) }, note.content, imagesFrom(1)),
       new Date(note.updatedAt)
     )
     count('notes')
@@ -90,7 +106,7 @@ export async function buildMarkdownArchive(workspaceId: string) {
     const journal = safeFilename(journals.get(entry.journalId) ?? 'Journal')
     zip.add(
       `journal/${journal}/${entry.date} ${safeFilename(entry.title)}.md`,
-      markdownDocument({ title: entry.title, date: entry.date, created: entry.createdAt, updated: entry.updatedAt, tags: entry.tags, area: area(entry.areaId) }, entry.content),
+      markdownDocument({ title: entry.title, date: entry.date, created: entry.createdAt, updated: entry.updatedAt, tags: entry.tags, area: area(entry.areaId) }, entry.content, imagesFrom(2)),
       new Date(entry.updatedAt)
     )
     count('journal entries')
@@ -99,7 +115,7 @@ export async function buildMarkdownArchive(workspaceId: string) {
   for (const idea of await db.ideas.where('workspaceId').equals(workspaceId).toArray()) {
     zip.add(
       `ideas/${safeFilename(idea.title)}.md`,
-      markdownDocument({ title: idea.title, created: idea.createdAt, updated: idea.updatedAt, tags: idea.tags, area: area(idea.areaId) }, idea.content),
+      markdownDocument({ title: idea.title, created: idea.createdAt, updated: idea.updatedAt, tags: idea.tags, area: area(idea.areaId) }, idea.content, imagesFrom(1)),
       new Date(idea.updatedAt)
     )
     count('ideas')
@@ -158,7 +174,7 @@ export async function buildMarkdownArchive(workspaceId: string) {
     `Exported ${new Date().toLocaleString()} from Atlas Boards.`,
     '',
     'Documents, notes, journal entries, ideas, and projects are Markdown files with YAML front matter.',
-    'Task lists and mind maps are Markdown outlines. Tables are CSV.',
+    'Task lists and mind maps are Markdown outlines. Tables are CSV. Images are in attachments/.',
     '',
     'This export is for reading and moving your writing to other tools.',
     'To restore a complete workspace into Atlas, use the JSON copy from Settings → Data & Backup instead.',

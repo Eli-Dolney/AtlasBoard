@@ -1,0 +1,91 @@
+/* Editor content, blocks, and menus. Uses the app's theme variables. */
+.rich-text-editor .ProseMirror {
+  outline: none;
+  min-height: 2rem;
+  line-height: 1.6;
+  color: var(--text-primary);
+}
+.rich-text-editor .ProseMirror > * + * { margin-top: 0.5rem; }
+.rich-text-editor .ProseMirror h1 { font-size: 1.75rem; font-weight: 700; margin-top: 1.25rem; line-height: 1.25; }
+.rich-text-editor .ProseMirror h2 { font-size: 1.35rem; font-weight: 700; margin-top: 1.1rem; line-height: 1.3; }
+.rich-text-editor .ProseMirror h3 { font-size: 1.1rem; font-weight: 600; margin-top: 0.9rem; }
+.rich-text-editor .ProseMirror ul, .rich-text-editor .ProseMirror ol { padding-left: 1.5rem; }
+.rich-text-editor .ProseMirror ul { list-style: disc; }
+.rich-text-editor .ProseMirror ol { list-style: decimal; }
+.rich-text-editor .ProseMirror li > p { margin: 0; }
+.rich-text-editor .ProseMirror ul[data-type='taskList'] { list-style: none; padding-left: 0.25rem; }
+.rich-text-editor .ProseMirror ul[data-type='taskList'] li { display: flex; gap: 0.5rem; align-items: flex-start; }
+.rich-text-editor .ProseMirror ul[data-type='taskList'] li > label { flex: none; margin-top: 0.3rem; }
+.rich-text-editor .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div { text-decoration: line-through; color: var(--text-tertiary); }
+.rich-text-editor .ProseMirror blockquote { border-left: 3px solid var(--border-light); padding-left: 0.9rem; color: var(--text-secondary); font-style: italic; }
+.rich-text-editor .ProseMirror hr { border: 0; border-top: 1px solid var(--border-light); margin: 1.25rem 0; }
+.rich-text-editor .ProseMirror code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; background: var(--bg-secondary); padding: 0.1rem 0.3rem; border-radius: 4px; }
+.rich-text-editor .ProseMirror pre code { background: none; padding: 0; font-size: inherit; }
+.rich-text-editor .ProseMirror a { color: var(--brand-primary); text-decoration: underline; }
+.rich-text-editor .ProseMirror mark { background: #fde68a; color: #1f2937; padding: 0 0.15rem; border-radius: 3px; }
+
+/* Placeholder */
+.rich-text-editor .ProseMirror .is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--text-tertiary);
+}
+
+/* Tables */
+.rich-text-editor .tableWrapper { overflow-x: auto; margin: 0.75rem 0; }
+.rich-text-editor .ProseMirror table { border-collapse: collapse; table-layout: fixed; width: 100%; margin: 0; }
+.rich-text-editor .ProseMirror th, .rich-text-editor .ProseMirror td { border: 1px solid var(--border-light); padding: 0.4rem 0.6rem; vertical-align: top; min-width: 4rem; position: relative; }
+.rich-text-editor .ProseMirror th { background: var(--bg-secondary); font-weight: 600; text-align: left; }
+.rich-text-editor .ProseMirror td > p, .rich-text-editor .ProseMirror th > p { margin: 0; }
+.rich-text-editor .ProseMirror .selectedCell::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--brand-primary) 18%, transparent); pointer-events: none; }
+.rich-text-editor .ProseMirror .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; background: var(--brand-primary); pointer-events: none; }
+
+/* Images */
+.rich-text-editor .editor-image { margin: 0.75rem 0; max-width: 100%; }
+.rich-text-editor .editor-image img { max-width: 100%; height: auto; border-radius: var(--radius-md); display: block; }
+.rich-text-editor .editor-image.is-loading { min-height: 3rem; background: var(--bg-secondary); border-radius: var(--radius-md); }
+.rich-text-editor .editor-image.is-missing img { min-height: 3rem; padding: 1rem; border: 1px dashed var(--border-light); color: var(--text-tertiary); font-size: 0.8rem; }
+.rich-text-editor .ProseMirror-selectednode { outline: 2px solid var(--brand-primary); outline-offset: 2px; border-radius: var(--radius-md); }
+
+/* Callout */
+.rich-text-editor .callout { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.8rem 0.9rem; margin: 0.75rem 0; border-radius: var(--radius-lg); background: var(--bg-secondary); border: 1px solid var(--border-light); }
+.rich-text-editor .callout-emoji { flex: none; font-size: 1.2rem; line-height: 1.4; background: none; border: 0; cursor: pointer; padding: 0 0.1rem; border-radius: 6px; }
+.rich-text-editor .callout-emoji:hover { background: var(--bg-hover); }
+.rich-text-editor .callout-content { flex: 1; min-width: 0; }
+.rich-text-editor .callout-content > * + * { margin-top: 0.4rem; }
+
+/* Toggle */
+.rich-text-editor .toggle { display: flex; gap: 0.25rem; align-items: flex-start; margin: 0.35rem 0; }
+.rich-text-editor .toggle-button { flex: none; width: 1.5rem; height: 1.6rem; border: 0; background: none; color: var(--text-tertiary); cursor: pointer; border-radius: 6px; font-size: 0.9rem; transition: transform var(--transition-fast); }
+.rich-text-editor .toggle-button:hover { background: var(--bg-hover); color: var(--text-primary); }
+.rich-text-editor .toggle[data-open='true'] > .toggle-button { transform: rotate(90deg); }
+.rich-text-editor .toggle-body { flex: 1; min-width: 0; }
+.rich-text-editor .toggle-summary { font-weight: 600; min-height: 1.6rem; line-height: 1.6rem; }
+.rich-text-editor .toggle-content { padding: 0.25rem 0 0.25rem 0.25rem; border-left: 2px solid var(--border-light); margin-left: 0.1rem; padding-left: 0.75rem; }
+.rich-text-editor .toggle-content > * + * { margin-top: 0.4rem; }
+.rich-text-editor .toggle[data-open='false'] > .toggle-body > .toggle-content { display: none; }
+
+/* Drag handle */
+.editor-drag-handle { position: fixed; z-index: 1100; width: 20px; height: 24px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--text-tertiary); font-size: 0.75rem; letter-spacing: -2px; cursor: grab; opacity: 0.75; padding: 0; }
+.editor-drag-handle:hover { background: var(--bg-hover); color: var(--text-primary); opacity: 1; }
+.editor-drag-handle:active { cursor: grabbing; }
+
+/* Wikilinks */
+.rich-text-editor .wikilink { color: var(--brand-primary); background: color-mix(in srgb, var(--brand-primary) 10%, transparent); border-radius: 4px; padding: 0 0.15rem; cursor: pointer; }
+
+/* Table tools and toolbar groups */
+.rich-text-editor .editor-table-tools { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.35rem 0.5rem; margin-bottom: 0.5rem; border-radius: var(--radius-md); background: var(--bg-secondary); font-size: 0.75rem; }
+.rich-text-editor .editor-table-tools button { padding: 0.15rem 0.45rem; border-radius: 4px; }
+.rich-text-editor .editor-table-tools button:hover { background: var(--bg-hover); }
+.rich-text-editor .editor-toolbar-sep { width: 1px; margin: 0 0.25rem; background: var(--border-light); }
+
+/* Suggestion popup (slash menu and [[ picker) */
+.suggestion-popup { position: fixed; z-index: 1200; min-width: 240px; max-width: 320px; max-height: 320px; overflow-y: auto; padding: 0.3rem; border-radius: var(--radius-lg); background: var(--bg-primary); border: 1px solid var(--border-light); box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18); }
+.suggestion-item { display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left; padding: 0.4rem 0.55rem; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-primary); cursor: pointer; font-size: 0.85rem; }
+.suggestion-item.is-selected, .suggestion-item:hover { background: var(--bg-hover); }
+.suggestion-icon { flex: none; width: 1.75rem; height: 1.75rem; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: var(--bg-secondary); font-size: 0.8rem; font-weight: 600; }
+.suggestion-text { display: grid; line-height: 1.25; min-width: 0; }
+.suggestion-text small { color: var(--text-tertiary); font-size: 0.7rem; }
+.suggestion-empty { padding: 0.6rem 0.7rem; font-size: 0.8rem; color: var(--text-tertiary); }

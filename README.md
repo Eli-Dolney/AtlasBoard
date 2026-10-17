@@ -96,6 +96,11 @@ The Home dashboard can be tested without connecting to or changing an existing c
 ### 📝 **Notes & Documentation**
 - **Standalone Notes** - Rich text notes with tags, categories, and search
 - **Docs/Wiki System** - Nested page hierarchy with Markdown support
+- **Block editor** (TipTap): type `/` for headings, lists, to-dos, quotes, code, dividers, tables, images, callouts, and toggles; drag blocks by the handle that appears on hover
+- **Tables** with header rows, add/remove rows and columns, merge and split cells
+- **Images** pasted, dropped, or picked from disk are stored on this device alongside your notes (phone photos are shrunk to 1800px)
+- **Callouts** with a clickable emoji and **toggles** that collapse their content
+- **`[[` autocomplete** for linking documents and notes, with Cmd/Ctrl-click to open or create the page
 - **Rich text editor** (TipTap) with syntax highlighting
 - **Code blocks** with language detection (JavaScript, Python, HTML, CSS, etc.)
 - **Task lists** and checklists within notes

@@ -27,3 +27,19 @@ describe('markdown export', () => {
     expect(safeFilename('///')).toBe('Untitled')
   })
 })
+
+describe('markdown export of editor blocks', () => {
+  it('converts callouts, toggles, tables, and local images', () => {
+    const html =
+      '<div data-type="callout" data-emoji="⚠️"><span class="callout-emoji">⚠️</span><div class="callout-content"><p>Careful</p><p>Two lines</p></div></div>' +
+      '<div data-type="toggle" data-open="false"><div data-type="toggle-summary">More</div><div data-type="toggle-content"><p>Hidden</p></div></div>' +
+      '<table><tbody><tr><th><p>Name</p></th><th><p>Qty</p></th></tr><tr><td><p>Apple | red</p></td><td><p>3</p></td></tr></tbody></table>' +
+      '<img src="atlas-attachment:abc" alt="shot"><img src="https://x.test/y.png" alt="remote">'
+    const md = htmlToMarkdown(html, { imagePath: id => `../attachments/${id}.png` })
+    expect(md).toContain('> ⚠️ Careful\n> \n> Two lines')
+    expect(md).toContain('<details>\n<summary>More</summary>\n\nHidden\n</details>')
+    expect(md).toContain('| Name | Qty |\n| --- | --- |\n| Apple \\| red | 3 |')
+    expect(md).toContain('![shot](../attachments/abc.png)')
+    expect(md).toContain('![remote](https://x.test/y.png)')
+  })
+})

@@ -194,10 +194,15 @@ export type JournalEntry = { id: string; workspaceId: string; journalId: string;
 export type DailyPlan = { id: string; workspaceId: string; date: string; taskIds: string[]; updatedAt: number }
 export type TaskStage = { id: string; listId: string; title: string; status: NonNullable<Task['status']>; sort: number }
 
+// Images pasted or dropped into documents, notes, and journals. Stored as
+// blobs so page HTML stays small; content refers to them as atlas-attachment:<id>.
+export type Attachment = { id: string; workspaceId: string; name: string; type: string; size: number; blob: Blob; createdAt: number }
+
 export type FocusTimerState = { id: string; workspaceId: string; sessionId: string; mode: 'work' | 'break'; durationMinutes: number; remainingMs: number; deadline?: number; startedAt?: number; taskId?: string; workMinutes: number; breakMinutes: number; dailyGoalMinutes: number; lastMessage?: string }
 
 export class AtlasDB extends Dexie {
   focusTimers!: Table<FocusTimerState, string>
+  attachments!: Table<Attachment, string>
   projects!: Table<Project, string>
   ideas!: Table<Idea, string>
   journals!: Table<Journal, string>
@@ -326,6 +331,10 @@ export class AtlasDB extends Dexie {
       boards: 'id, workspaceId, areaId, projectId, updatedAt',
       notes: 'id, workspaceId, areaId, projectId, createdAt, updatedAt',
     })
+    this.version(11).stores({
+      attachments: 'id, workspaceId, createdAt',
+    })
+    this.attachments = this.table('attachments')
     this.focusTimers = this.table('focusTimers')
     this.projects = this.table('projects')
     this.ideas = this.table('ideas')
