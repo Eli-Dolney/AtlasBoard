@@ -92,7 +92,7 @@ export class SearchService {
         score: 0,
         matches: [],
         areaId: task.areaId,
-        status: task.status || 'not-started',
+        status: task.archived ? 'archived' : task.status || 'not-started',
         timestamp: task.scheduledStartAt || task.dueAt || undefined,
         tags: task.tags,
       })

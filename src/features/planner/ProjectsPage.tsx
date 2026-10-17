@@ -1,8 +1,9 @@
 import { useAction } from './plannerHooks'
+import { activeWorkspaceTasks } from '../../lib/tasks'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Project } from '../../lib/db'
-import { splitTags, workspaceTasks } from '../../lib/planner'
+import { splitTags } from '../../lib/planner'
 import { useAtlasItemSelection } from '../../lib/itemSelection'
 import { inSelectedAreas, useAreaSelection } from '../../lib/areaSelection'
 import { openAtlasItem } from '../../lib/navigation'
@@ -19,7 +20,7 @@ export default function ProjectsPage({ workspaceId }: { workspaceId: string }) {
     [workspaceId],
     []
   )
-  const tasks = useLiveQuery(() => workspaceTasks(workspaceId), [workspaceId], [])
+  const tasks = useLiveQuery(() => activeWorkspaceTasks(workspaceId), [workspaceId], [])
   const [selected, select] = useAtlasItemSelection('project')
   const selectedAreas = useAreaSelection()
   const [title, setTitle] = useState(''),
@@ -155,7 +156,7 @@ function ProjectDetail({ project, close }: { project: Project; close: () => void
     [workspaceId],
     []
   )
-  const tasks = useLiveQuery(() => workspaceTasks(workspaceId), [workspaceId], [])
+  const tasks = useLiveQuery(() => activeWorkspaceTasks(workspaceId), [workspaceId], [])
   const action = useAction()
   const save = (patch: Partial<Project>) =>
     action.run(() => db.projects.update(project.id, { ...patch, updatedAt: Date.now() }))

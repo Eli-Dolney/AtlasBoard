@@ -1,8 +1,9 @@
 import { useAction } from './plannerHooks'
+import { activeWorkspaceTasks } from '../../lib/tasks'
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Area } from '../../lib/db'
-import { createTask, saveDailyPlan, shiftDate, workspaceTasks } from '../../lib/planner'
+import { createTask, saveDailyPlan, shiftDate } from '../../lib/planner'
 import { setTaskCompleted } from '../../lib/life'
 import { openAtlasItem } from '../../lib/navigation'
 import { useAreaSelection, inSelectedAreas } from '../../lib/areaSelection'
@@ -158,7 +159,7 @@ export function TopThree({
   const [date, setDate] = useState(initialDate),
     [query, setQuery] = useState('')
   useEffect(() => setDate(initialDate), [initialDate])
-  const tasks = useLiveQuery(() => workspaceTasks(workspaceId), [workspaceId], [])
+  const tasks = useLiveQuery(() => activeWorkspaceTasks(workspaceId), [workspaceId], [])
   const plan = useLiveQuery(
     () => db.dailyPlans.where('[workspaceId+date]').equals([workspaceId, date]).first(),
     [workspaceId, date]

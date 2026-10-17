@@ -1,8 +1,9 @@
 import { useAction } from './plannerHooks'
+import { activeWorkspaceTasks } from '../../lib/tasks'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Idea } from '../../lib/db'
-import { convertIdea, deleteLinkedItem, splitTags, workspaceTasks } from '../../lib/planner'
+import { convertIdea, deleteLinkedItem, splitTags } from '../../lib/planner'
 import { useAtlasItemSelection } from '../../lib/itemSelection'
 import { inSelectedAreas, useAreaSelection } from '../../lib/areaSelection'
 import { openAtlasItem } from '../../lib/navigation'
@@ -14,7 +15,7 @@ export default function InboxPage({ workspaceId }: { workspaceId: string }) {
     [workspaceId],
     []
   )
-  const tasks = useLiveQuery(() => workspaceTasks(workspaceId), [workspaceId], [])
+  const tasks = useLiveQuery(() => activeWorkspaceTasks(workspaceId), [workspaceId], [])
   const selectedAreas = useAreaSelection()
   const [selected, select] = useAtlasItemSelection('idea')
   const [query, setQuery] = useState(''),

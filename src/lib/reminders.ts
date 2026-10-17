@@ -5,7 +5,7 @@ const notified = new Set<string>()
 
 function shouldNotify(task: Task): boolean {
   if (!task.dueAt) return false
-  if (task.status === 'done') return false
+  if (task.status === 'done' || task.archived) return false
   const now = Date.now()
   return task.dueAt <= now + 60 * 1000 && task.dueAt > now - 60 * 1000
 }

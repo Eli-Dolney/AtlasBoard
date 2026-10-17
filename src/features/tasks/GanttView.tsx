@@ -25,7 +25,7 @@ export default function GanttView({ workspaceId, onTaskClick }: GanttViewProps) 
   const allTasks = useLiveQuery(async () => {
     if (lists.length === 0) return []
     const listIds = lists.map(l => l.id)
-    return db.tasks.where('listId').anyOf(listIds).toArray()
+    return db.tasks.where('listId').anyOf(listIds).filter(t => !t.archived).toArray()
   }, [lists], [])
 
   // Filter tasks with due dates and sort

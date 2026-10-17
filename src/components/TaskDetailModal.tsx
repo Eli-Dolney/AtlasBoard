@@ -6,6 +6,25 @@ import { createTask, deleteLinkedItem, localDate, moveTask, setTaskStatus } from
 import { toLocalDateTime } from '../lib/calendar'
 import { openAtlasItem } from '../lib/navigation'
 import RelatedMindMaps from './RelatedMindMaps'
+import {
+  LABEL_COLORS,
+  addChecklistItem,
+  archiveTask,
+  checklistProgress,
+  createLabel,
+  deleteLabel,
+  ensureDefaultLabels,
+  removeChecklistItem,
+  toggleTaskLabel,
+  updateChecklistItem,
+} from '../lib/tasks'
+
+const repeatOptions: { value: NonNullable<Task['recurrence']>; label: string }[] = [
+  { value: 'none', label: 'Does not repeat' },
+  { value: 'daily', label: 'Every day' },
+  { value: 'weekly', label: 'Every week' },
+  { value: 'monthly', label: 'Every month' },
+]
 
 interface TaskDetailModalProps {
   taskId: string | null
@@ -43,6 +62,13 @@ export function TaskDetailModal({ taskId, isOpen, onClose }: TaskDetailModalProp
   const stages = useLiveQuery(() => db.taskStages.where('listId').equals(task?.listId ?? '').sortBy('sort'), [task?.listId], [])
   const [subtaskTitle, setSubtaskTitle] = useState('')
   const [error, setError] = useState('')
+  const labels = useLiveQuery(() => db.taskLabels.where('workspaceId').equals(currentWorkspaceId ?? '').sortBy('sort'), [currentWorkspaceId], [])
+  const [checklistText, setChecklistText] = useState('')
+  const [newLabel, setNewLabel] = useState({ name: '', color: LABEL_COLORS[0].value })
+  const [manageLabels, setManageLabels] = useState(false)
+  useEffect(() => {
+    if (currentWorkspaceId) void ensureDefaultLabels(currentWorkspaceId)
+  }, [currentWorkspaceId])
   useEffect(() => { if (!isOpen) return; const close = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }; window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close) }, [isOpen, onClose])
 
   const [editedTask, setEditedTask] = useState<Partial<Task>>({})
@@ -63,6 +89,7 @@ export function TaskDetailModal({ taskId, isOpen, onClose }: TaskDetailModalProp
         areaId: task.areaId,
         scheduledStartAt: task.scheduledStartAt,
         scheduledEndAt: task.scheduledEndAt,
+        recurrence: task.recurrence ?? 'none',
       })
     }
   }, [task])
@@ -218,6 +245,164 @@ export function TaskDetailModal({ taskId, isOpen, onClose }: TaskDetailModalProp
             </div>
           </div>
 
+          <div className="grid grid-cols-2 gap-4 mb-6">
+            <div>
+              <label className="text-caption block mb-2">Repeat</label>
+              <select
+                className="select w-full"
+                aria-label="Repeat"
+                value={editedTask.recurrence || 'none'}
+                onChange={e => updateTask({ recurrence: e.target.value as Task['recurrence'] })}
+              >
+                {repeatOptions.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+              <p className="text-caption mt-1">
+                {editedTask.recurrence && editedTask.recurrence !== 'none'
+                  ? 'When you finish it, the next copy appears with the following due date.'
+                  : task.recurrenceSourceId
+                    ? 'This copy came from a repeating task.'
+                    : ''}
+              </p>
+            </div>
+            <div>
+              <label className="text-caption block mb-2">Labels</label>
+              <div className="label-picker">
+                {labels.map(label => {
+                  const on = (task.labelIds ?? []).includes(label.id)
+                  return (
+                    <button
+                      key={label.id}
+                      type="button"
+                      className={`label-option ${on ? 'is-on' : ''}`}
+                      style={{ background: label.color }}
+                      aria-pressed={on}
+                      title={label.name || 'Label'}
+                      onClick={() => void toggleTaskLabel(task.id, label.id)}
+                    >
+                      {on ? '✓ ' : ''}{label.name || '\u00a0'}
+                    </button>
+                  )
+                })}
+                <button type="button" className="text-button" onClick={() => setManageLabels(v => !v)}>
+                  {manageLabels ? 'Done' : 'Edit labels'}
+                </button>
+              </div>
+              {manageLabels && (
+                <div className="label-manager">
+                  {labels.map(label => (
+                    <div className="label-manager-row" key={label.id}>
+                      <select
+                        className="select"
+                        aria-label="Label color"
+                        value={label.color}
+                        onChange={e => void db.taskLabels.update(label.id, { color: e.target.value })}
+                        style={{ background: label.color }}
+                      >
+                        {LABEL_COLORS.map(c => (
+                          <option key={c.id} value={c.value}>{c.id}</option>
+                        ))}
+                      </select>
+                      <input
+                        className="input input-sm"
+                        aria-label="Label name"
+                        placeholder="Name this label"
+                        defaultValue={label.name}
+                        onBlur={e => void db.taskLabels.update(label.id, { name: e.target.value.trim() })}
+                      />
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`Delete label ${label.name || label.color}`}
+                        onClick={() => {
+                          if (confirm('Delete this label from every task?')) void deleteLabel(label.id)
+                        }}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                  <form
+                    className="label-manager-row"
+                    onSubmit={e => {
+                      e.preventDefault()
+                      if (!currentWorkspaceId) return
+                      void createLabel(currentWorkspaceId, newLabel.name, newLabel.color).then(id => {
+                        setNewLabel({ name: '', color: LABEL_COLORS[0].value })
+                        void toggleTaskLabel(task.id, id)
+                      })
+                    }}
+                  >
+                    <select className="select" aria-label="New label color" value={newLabel.color} onChange={e => setNewLabel({ ...newLabel, color: e.target.value })} style={{ background: newLabel.color }}>
+                      {LABEL_COLORS.map(c => (
+                        <option key={c.id} value={c.value}>{c.id}</option>
+                      ))}
+                    </select>
+                    <input className="input input-sm" aria-label="New label name" placeholder="New label" value={newLabel.name} onChange={e => setNewLabel({ ...newLabel, name: e.target.value })} />
+                    <button className="btn btn-secondary btn-sm">Add</button>
+                  </form>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Checklist */}
+          <div className="mb-6">
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-caption">Checklist</label>
+              {(task.checklist?.length ?? 0) > 0 && (
+                <span className="text-caption">{checklistProgress(task).done}/{checklistProgress(task).total}</span>
+              )}
+            </div>
+            {(task.checklist?.length ?? 0) > 0 && (
+              <div className="checklist-progress" aria-hidden="true">
+                <span style={{ width: `${(checklistProgress(task).done / Math.max(1, checklistProgress(task).total)) * 100}%` }} />
+              </div>
+            )}
+            {(task.checklist ?? []).map(item => (
+              <div className="checklist-item" key={item.id}>
+                <input
+                  type="checkbox"
+                  aria-label={`Check ${item.text}`}
+                  checked={item.done}
+                  onChange={e => void updateChecklistItem(task.id, item.id, { done: e.target.checked })}
+                />
+                <input
+                  className={`checklist-text ${item.done ? 'is-done' : ''}`}
+                  aria-label="Checklist item"
+                  defaultValue={item.text}
+                  onBlur={e => {
+                    const text = e.target.value.trim()
+                    if (text && text !== item.text) void updateChecklistItem(task.id, item.id, { text })
+                  }}
+                />
+                <button type="button" className="icon-button" aria-label={`Remove ${item.text}`} onClick={() => void removeChecklistItem(task.id, item.id)}>
+                  ×
+                </button>
+              </div>
+            ))}
+            <form
+              className="flex gap-2"
+              onSubmit={e => {
+                e.preventDefault()
+                // Clear before the write so fast typing never lands in the old value.
+                const text = checklistText
+                setChecklistText('')
+                void addChecklistItem(task.id, text)
+              }}
+            >
+              <input
+                className="input input-sm flex-1"
+                aria-label="New checklist item"
+                placeholder="Add an item…"
+                value={checklistText}
+                onChange={e => setChecklistText(e.target.value)}
+              />
+              <button className="btn btn-secondary btn-sm">Add</button>
+            </form>
+          </div>
+
           {/* Description */}
           <div className="mb-6">
             <label className="text-caption block mb-2">Description</label>
@@ -285,6 +470,15 @@ export function TaskDetailModal({ taskId, isOpen, onClose }: TaskDetailModalProp
         <div className="modal-footer">
           <button className="btn btn-danger btn-sm" onClick={handleDelete}>
             Delete Task
+          </button>
+          <button
+            className="btn btn-secondary btn-sm"
+            onClick={() => {
+              void archiveTask(task.id, !task.archived)
+              if (!task.archived) onClose()
+            }}
+          >
+            {task.archived ? 'Restore from archive' : 'Archive'}
           </button>
           <button className="btn btn-secondary" onClick={onClose}>
             Close

@@ -111,6 +111,79 @@ export async function setTaskStatus(
     stages.find(s => s.id === task.stageId && s.status === status) ??
     stages.find(s => s.status === status)
   await db.tasks.update(taskId, { status, stageId: stage?.id })
+  if (status === 'done' && task.status !== 'done') await rollOverRecurringTask(taskId)
+}
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000
+const startOfDay = (at: number) => {
+  const d = new Date(at)
+  d.setHours(0, 0, 0, 0)
+  return d.getTime()
+}
+const addPeriods = (base: Date, recurrence: NonNullable<Task['recurrence']>, n: number) => {
+  const next = new Date(base)
+  if (recurrence === 'daily') next.setDate(base.getDate() + n)
+  if (recurrence === 'weekly') next.setDate(base.getDate() + 7 * n)
+  if (recurrence === 'monthly') {
+    // Keep the original day of month, clamped to shorter months (Jan 31 → Feb 28 → Mar 31).
+    next.setDate(1)
+    next.setMonth(base.getMonth() + n)
+    const daysInMonth = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()
+    next.setDate(Math.min(base.getDate(), daysInMonth))
+  }
+  return next.getTime()
+}
+
+// The next due date after finishing a recurring task: at least one period on
+// from the old due date, and never earlier than tomorrow (finishing an overdue
+// daily task on Thursday schedules Friday, not the missed days).
+export function nextOccurrenceDue(
+  dueAt: number | null | undefined,
+  recurrence: NonNullable<Task['recurrence']>,
+  completedAt = Date.now()
+) {
+  if (recurrence === 'none') return null
+  const base = new Date(dueAt ?? completedAt)
+  const tomorrow = startOfDay(completedAt) + MS_PER_DAY
+  for (let n = 1; n < 1000; n += 1) {
+    const candidate = addPeriods(base, recurrence, n)
+    if (candidate >= tomorrow) return candidate
+  }
+  return addPeriods(base, recurrence, 1)
+}
+
+// Trello-style roll-over: the finished task stays done, and a fresh copy with
+// the next due date appears in the same list. Safe to call twice.
+export async function rollOverRecurringTask(taskId: string, completedAt = Date.now()) {
+  return db.transaction('rw', [db.tasks, db.taskStages], async () => {
+    const task = await db.tasks.get(taskId)
+    if (!task || !task.recurrence || task.recurrence === 'none') return null
+    if (task.nextOccurrenceId && (await db.tasks.get(task.nextOccurrenceId))) return task.nextOccurrenceId
+    const dueAt = nextOccurrenceDue(task.dueAt, task.recurrence, completedAt)
+    if (dueAt === null) return null
+    const shift = task.dueAt ? dueAt - task.dueAt : null
+    const stages = await db.taskStages.where('listId').equals(task.listId).sortBy('sort')
+    const next: Task = {
+      ...task,
+      id: crypto.randomUUID(),
+      status: 'not-started',
+      stageId: stages.find(s => s.status === 'not-started')?.id,
+      dueAt,
+      scheduledStartAt: shift !== null && task.scheduledStartAt ? task.scheduledStartAt + shift : null,
+      scheduledEndAt: shift !== null && task.scheduledEndAt ? task.scheduledEndAt + shift : null,
+      checklist: task.checklist?.map(item => ({ ...item, done: false })),
+      nextOccurrenceId: undefined,
+      recurrenceSourceId: task.id,
+      archived: false,
+      archivedAt: undefined,
+      nodeId: null,
+      nodeBoardId: null,
+      sort: task.sort + 0.001,
+    }
+    await db.tasks.add(next)
+    await db.tasks.update(task.id, { nextOccurrenceId: next.id })
+    return next.id
+  })
 }
 export async function moveTask(taskId: string, listId: string) {
   const task = await db.tasks.get(taskId),

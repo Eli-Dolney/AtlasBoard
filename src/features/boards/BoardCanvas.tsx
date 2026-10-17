@@ -1,4 +1,4 @@
-import { workspaceTasks } from '../../lib/planner'
+import { activeWorkspaceTasks } from '../../lib/tasks'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ReactFlow,
@@ -394,7 +394,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
   }, [createNode, setNodes])
 
   const selectedNode = useMemo(() => nodes.find(n => n.selected), [nodes])
-  const linkableTasks=useLiveQuery(()=>workspaceTasks(workspaceId),[workspaceId],[])
+  const linkableTasks=useLiveQuery(()=>activeWorkspaceTasks(workspaceId),[workspaceId],[])
   const linkableEvents=useLiveQuery(()=>db.calendarEvents.where('workspaceId').equals(workspaceId).toArray(),[workspaceId],[])
   const linkableNotes=useLiveQuery(()=>db.notes.where('workspaceId').equals(workspaceId).toArray(),[workspaceId],[])
   const linkableDocs=useLiveQuery(()=>db.docs.where('workspaceId').equals(workspaceId).toArray(),[workspaceId],[])

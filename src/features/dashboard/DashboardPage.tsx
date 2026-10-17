@@ -22,7 +22,7 @@ export default function DashboardPage({ workspaceId, onNavigate }: DashboardPage
   )
   const boards=allBoards.filter(b=>isVisible(b.areaId))
 
-  const allTasks = useLiveQuery(() => db.tasks.toArray(), [], [])
+  const allTasks = useLiveQuery(() => db.tasks.filter(t => !t.archived).toArray(), [], [])
   const tasks=allTasks.filter(t=>isVisible(t.areaId))
 
   const tables = useLiveQuery(

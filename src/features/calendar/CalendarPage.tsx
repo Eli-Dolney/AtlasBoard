@@ -1,4 +1,4 @@
-import { workspaceTasks } from '../../lib/planner'
+import { activeWorkspaceTasks } from '../../lib/tasks'
 import { taskCalendarEntries, type CalendarTask } from '../../lib/plannerCalendar'
 import { useState, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -24,7 +24,7 @@ export default function CalendarPage({ workspaceId, selectedAreas = [] }: Calend
   const [selectedEventId, setSelectedEventId] = useAtlasItemSelection('event')
   const [draftEventDate, setDraftEventDate] = useState<Date | null>(null)
 
-  const allTasks = useLiveQuery(() => workspaceTasks(workspaceId), [workspaceId], [])
+  const allTasks = useLiveQuery(() => activeWorkspaceTasks(workspaceId), [workspaceId], [])
   const tasks = allTasks.filter(t => inSelectedAreas(t.areaId, selectedAreas))
   const allEvents = useLiveQuery(() => db.calendarEvents.where('workspaceId').equals(workspaceId).toArray(), [workspaceId], [])
   const events = allEvents.filter(e => inSelectedAreas(e.areaId, selectedAreas))

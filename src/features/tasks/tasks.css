@@ -1,0 +1,98 @@
+/* Task cards: labels, badges, drag handle, archive, and checklist UI. */
+.task-grip {
+  flex: none;
+  width: 18px;
+  height: 24px;
+  border: 0;
+  background: none;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  letter-spacing: -2px;
+  cursor: grab;
+  border-radius: 6px;
+  touch-action: none;
+  padding: 0;
+}
+.task-grip:hover { background: var(--bg-hover); color: var(--text-primary); }
+.task-grip:active { cursor: grabbing; }
+.task-row.is-dragging { opacity: 0.35; }
+.drag-overlay-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-light);
+  border-radius: 9px;
+  padding: 14px;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.22);
+  cursor: grabbing;
+  width: 240px;
+}
+.drag-overlay-card.task-board-card { width: 240px; }
+.stage-column.is-over { outline: 2px solid var(--brand-primary); outline-offset: -2px; background: color-mix(in srgb, var(--brand-primary) 8%, var(--bg-tertiary)); }
+.stage-empty { font-size: 11px; color: var(--text-tertiary); text-align: center; padding: 18px 0; border: 1px dashed var(--border-light); border-radius: 8px; }
+
+.task-labels { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
+.label-chip {
+  display: inline-block;
+  min-width: 32px;
+  height: 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 16px;
+  color: #172033;
+  font-weight: 600;
+  padding: 0 6px;
+}
+.label-chip:not(.is-bare) { height: 16px; }
+.task-meta-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.task-meta-row .meta-badge, .task-meta-row .due-badge, .task-meta-row .checklist-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+.due-badge.is-overdue { background: rgba(239, 68, 68, 0.14); color: #b91c1c; }
+.due-badge.is-today { background: rgba(245, 158, 11, 0.18); color: #92400e; }
+.due-badge.is-done { opacity: 0.7; }
+.checklist-badge.is-complete { background: rgba(16, 185, 129, 0.16); color: #047857; }
+.dark .due-badge.is-overdue { color: #fca5a5; }
+.dark .due-badge.is-today { color: #fcd34d; }
+.dark .checklist-badge.is-complete { color: #6ee7b7; }
+.task-row.is-archived { opacity: 0.7; }
+.task-stage-select.is-board { max-width: 100%; }
+.task-board-card .task-grip { order: -1; }
+.btn.is-active { background: var(--bg-hover); }
+
+/* Detail modal */
+.label-picker { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.label-option {
+  min-width: 44px;
+  height: 26px;
+  border: 2px solid transparent;
+  border-radius: 7px;
+  color: #172033;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 8px;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.label-option.is-on { opacity: 1; border-color: var(--text-primary); }
+.label-manager { display: grid; gap: 6px; margin-top: 10px; }
+.label-manager-row { display: flex; gap: 6px; align-items: center; }
+.label-manager-row .select { width: 92px; color: #172033; }
+.label-manager-row .input { flex: 1; }
+.checklist-progress { height: 6px; border-radius: 999px; background: var(--bg-secondary); overflow: hidden; margin-bottom: 8px; }
+.checklist-progress span { display: block; height: 100%; background: var(--color-success); transition: width var(--transition-fast); }
+.checklist-item { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.checklist-text { flex: 1; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; color: var(--text-primary); font-size: 13px; }
+.checklist-text:focus { border-color: var(--border-light); background: var(--bg-secondary); outline: none; }
+.checklist-text.is-done { text-decoration: line-through; color: var(--text-tertiary); }
+
+/* Board cards: grip, checkbox, and title on one line; stage picker on its own row. */
+.task-board-card .task-row-title { flex: 1 1 0; flex-basis: 0; min-width: 0; }
+.task-board-card .task-stage-select { flex-basis: 100%; margin-top: 4px; }
+.task-board-card .btn-sm { flex-basis: 100%; }
+.task-board-card .task-row-title, .task-row .task-row-title { text-align: left; }

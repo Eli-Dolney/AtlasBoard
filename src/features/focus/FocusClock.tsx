@@ -1,4 +1,5 @@
 import { useAction } from '../planner/plannerHooks'
+import { activeWorkspaceTasks } from '../../lib/tasks'
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../lib/db'
@@ -9,7 +10,6 @@ import {
   remainingTime,
   toggleFocus,
 } from '../../lib/focusTimer'
-import { workspaceTasks } from '../../lib/planner'
 
 export function FocusRuntime({ workspaceId }: { workspaceId: string }) {
   const [error, setError] = useState('')
@@ -63,7 +63,7 @@ const formatClock = (ms: number) => {
 }
 export default function FocusClock({ workspaceId }: { workspaceId: string }) {
   const timer = useLiveQuery(() => db.focusTimers.get(workspaceId), [workspaceId])
-  const tasks = useLiveQuery(() => workspaceTasks(workspaceId), [workspaceId], [])
+  const tasks = useLiveQuery(() => activeWorkspaceTasks(workspaceId), [workspaceId], [])
   const [now, setNow] = useState(Date.now()),
     [custom, setCustom] = useState('50')
   const action = useAction()

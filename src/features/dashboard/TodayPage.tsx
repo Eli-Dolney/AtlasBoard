@@ -1,7 +1,7 @@
 import { useToday } from '../planner/plannerHooks'
+import { activeWorkspaceTasks } from '../../lib/tasks'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../lib/db'
-import { workspaceTasks } from '../../lib/planner'
 import { inSelectedAreas } from '../../lib/areaSelection'
 import { expandCalendarEvents } from '../../lib/calendar'
 import { openAtlasItem } from '../../lib/navigation'
@@ -17,7 +17,7 @@ export default function TodayPage({
   onNavigate: (route: string) => void
 }) {
   const today = useToday()
-  const tasks = useLiveQuery(() => workspaceTasks(workspaceId), [workspaceId], [])
+  const tasks = useLiveQuery(() => activeWorkspaceTasks(workspaceId), [workspaceId], [])
   const events = useLiveQuery(
     () => db.calendarEvents.where('workspaceId').equals(workspaceId).toArray(),
     [workspaceId],

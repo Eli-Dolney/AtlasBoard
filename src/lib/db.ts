@@ -33,6 +33,10 @@ export type TaskList = {
   areaId?: string
 }
 
+export type ChecklistItem = { id: string; text: string; done: boolean }
+// Trello-style colored labels, shared by every list in a workspace.
+export type TaskLabel = { id: string; workspaceId: string; name: string; color: string; sort: number }
+
 export type Task = {
   id: string
   listId: string
@@ -40,6 +44,13 @@ export type Task = {
   title: string
   description?: string
   status?: 'not-started' | 'in-progress' | 'blocked' | 'done'
+  labelIds?: string[]
+  checklist?: ChecklistItem[]
+  archived?: boolean
+  archivedAt?: number
+  // Recurring tasks: completing one creates the next copy and links them.
+  nextOccurrenceId?: string
+  recurrenceSourceId?: string
   assignee?: string
   dueAt?: number | null
   recurrence?: 'none' | 'daily' | 'weekly' | 'monthly'
@@ -203,6 +214,7 @@ export type FocusTimerState = { id: string; workspaceId: string; sessionId: stri
 export class AtlasDB extends Dexie {
   focusTimers!: Table<FocusTimerState, string>
   attachments!: Table<Attachment, string>
+  taskLabels!: Table<TaskLabel, string>
   projects!: Table<Project, string>
   ideas!: Table<Idea, string>
   journals!: Table<Journal, string>
@@ -334,7 +346,11 @@ export class AtlasDB extends Dexie {
     this.version(11).stores({
       attachments: 'id, workspaceId, createdAt',
     })
+    this.version(12).stores({
+      taskLabels: 'id, workspaceId, sort',
+    })
     this.attachments = this.table('attachments')
+    this.taskLabels = this.table('taskLabels')
     this.focusTimers = this.table('focusTimers')
     this.projects = this.table('projects')
     this.ideas = this.table('ideas')
