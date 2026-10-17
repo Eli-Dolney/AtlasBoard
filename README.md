@@ -305,6 +305,8 @@ src/
 
 Push to `main` and GitHub Actions builds with `GITHUB_PAGES=true` and deploys to Pages. The app uses hash routing (`#/dashboard`, `#/mind`, etc.) so deep links work without server config.
 
+Items live in the address too, so links can be bookmarked or shared between devices: `#/docs/<id>`, `#/tasks/<id>` (opens the task), `#/tasks/list/<listId>`, `#/notes/<id>`, `#/calendar/<eventId>`, `#/mind/<boardId>`, `#/mind/<boardId>/node/<nodeId>` (centres a node), and `#/mind/<boardId>/template/<templateId>` (applies a template to that map once).
+
 For other static hosts, run `npm run build` and upload `dist/`. Set `GITHUB_PAGES=true` when building if hosting under a subpath (see [`vite.config.ts`](vite.config.ts)).
 
 ## 🤝 Contributing
