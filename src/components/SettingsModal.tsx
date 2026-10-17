@@ -3,6 +3,7 @@ import { formatBytes, getStorageStatus, requestPersistentStorage, type StorageSt
 import { buildMarkdownArchive } from '../lib/exportAll'
 import { downloadBlob } from '../lib/markdown'
 import { chooseDesktopBackupFolder, getDesktopBackupInfo, isDesktopApp, revealDesktopBackupFolder, runDesktopBackup, type DesktopBackupInfo } from '../lib/desktopBackup'
+import { disableSync, enableBrowserFolder, enableElectronFolder, resumeBrowserFolder, setDeviceName, syncNow, useSyncStatus } from '../lib/sync/syncManager'
 import { db } from '../lib/db'
 import { applyTheme, getStoredTheme, type ThemePreference } from '../lib/theme'
 import { createSafetyBackup, getSafetyBackupMeta, restoreLatestSafetyBackup, importWorkspaceBackup } from '../lib/safetyBackup'
@@ -25,8 +26,21 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
   const player = useLiveQuery(() => db.playerProfiles.toCollection().first(), [], undefined)
   const [storage, setStorage] = useState<StorageStatus | null>(null)
   const [desktop, setDesktop] = useState<DesktopBackupInfo | null>(null)
-  const [busy, setBusy] = useState<'markdown' | 'desktop' | 'protect' | null>(null)
+  const [busy, setBusy] = useState<'markdown' | 'desktop' | 'protect' | 'sync' | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const sync = useSyncStatus()
+  const [syncNotice, setSyncNotice] = useState<string | null>(null)
+  const runSync = async (job: () => Promise<unknown>) => {
+    setBusy('sync')
+    setSyncNotice(null)
+    try {
+      await job()
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) setSyncNotice(error instanceof Error ? error.message : 'Sync could not be set up.')
+    } finally {
+      setBusy(null)
+    }
+  }
 
   useEffect(() => {
     if (!isOpen) return
@@ -304,6 +318,59 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                   {busy === 'markdown' ? 'Bundling files…' : '📝 Export as Markdown & CSV (.zip)'}
                 </button>
                 {notice && <p className="text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>{notice}</p>}
+              </div>
+
+              {/* Folder sync */}
+              <div className="rounded-lg p-4" style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-light)' }}>
+                <h3 className="font-medium mb-1" style={{ color: 'var(--text-primary)' }}>Sync between your devices</h3>
+                <p className="text-sm mb-3" style={{ color: 'var(--text-tertiary)' }}>
+                  No account needed. Pick a folder that iCloud Drive, Dropbox, Syncthing, or a shared drive already keeps in sync. Each device writes its own file there and merges the others, so edits from both sides are kept.
+                </p>
+                {sync.enabled ? (
+                  <>
+                    <div className="backup-status">
+                      <span>
+                        <b>{sync.busy ? 'Syncing…' : sync.lastError ? 'Sync problem' : sync.lastPullAt ? `Synced ${new Date(Math.max(sync.lastPullAt, sync.lastPushAt ?? 0)).toLocaleTimeString()}` : 'Connected'}</b>
+                        <small>
+                          {sync.folderLabel}
+                          {sync.peers.length ? ` · with ${sync.peers.map(p => p.name).join(', ')}` : ' · no other device yet'}
+                        </small>
+                        {sync.lastError && <small style={{ color: 'var(--color-error)' }}>{sync.lastError}</small>}
+                      </span>
+                      <button className="btn btn-secondary btn-sm" disabled={busy !== null} onClick={() => void runSync(syncNow)}>
+                        Sync now
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2 mt-2">
+                      <label className="text-caption">This device</label>
+                      <input className="input input-sm" style={{ width: 160 }} aria-label="Device name" defaultValue={sync.deviceName} onBlur={e => setDeviceName(e.target.value)} />
+                      <button className="btn btn-ghost btn-sm ml-auto" disabled={busy !== null} onClick={() => void runSync(disableSync)}>
+                        Stop syncing
+                      </button>
+                    </div>
+                  </>
+                ) : sync.needsPermission ? (
+                  <div className="backup-status">
+                    <span>
+                      <b>Folder needs permission again</b>
+                      <small>Browsers ask each session. Reconnect “{sync.folderLabel}” to continue syncing.</small>
+                    </span>
+                    <button className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => void runSync(resumeBrowserFolder)}>
+                      Reconnect
+                    </button>
+                  </div>
+                ) : sync.supportsElectron ? (
+                  <button className="btn btn-primary" disabled={busy !== null} onClick={() => void runSync(enableElectronFolder)}>
+                    {busy === 'sync' ? 'Setting up…' : '📁 Choose a synced folder…'}
+                  </button>
+                ) : sync.supportsFolderPicker ? (
+                  <button className="btn btn-primary" disabled={busy !== null} onClick={() => void runSync(enableBrowserFolder)}>
+                    {busy === 'sync' ? 'Setting up…' : '📁 Choose a synced folder…'}
+                  </button>
+                ) : (
+                  <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Folder sync works in the desktop app and in Chrome or Edge. Safari and Firefox cannot open folders yet; use Download / share copy to move data instead.</p>
+                )}
+                {syncNotice && <p className="text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>{syncNotice}</p>}
               </div>
 
               {isDesktopApp() && (

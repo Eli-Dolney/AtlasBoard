@@ -1,0 +1,151 @@
+import { useSyncExternalStore } from 'react'
+import { db } from '../db'
+import { createMirror } from './yjsMirror'
+import { SyncEngine, deviceIdentity, directoryHandleFolder, electronFolder, type FolderAdapter, type SyncStatus } from './folderSync'
+import { kvDelete, kvGet, kvSet } from './kv'
+
+// Owns the one mirror and engine for the app, remembers how sync was set up,
+// and exposes a small store for the UI.
+
+type SyncConfig = { mode: 'electron'; folder: string } | { mode: 'fsaccess' }
+const CONFIG_KEY = 'atlas-sync-config'
+const HANDLE_KEY = 'sync-directory-handle'
+
+export type SyncView = SyncStatus & {
+  mode: SyncConfig['mode'] | null
+  needsPermission: boolean
+  supportsElectron: boolean
+  supportsFolderPicker: boolean
+  deviceName: string
+}
+
+type PickerWindow = Window & { showDirectoryPicker?: (options?: { mode?: 'read' | 'readwrite' }) => Promise<FileSystemDirectoryHandle> }
+type PermissionHandle = FileSystemDirectoryHandle & {
+  queryPermission?: (d: { mode: 'read' | 'readwrite' }) => Promise<PermissionState>
+  requestPermission?: (d: { mode: 'read' | 'readwrite' }) => Promise<PermissionState>
+}
+
+const readConfig = (): SyncConfig | null => {
+  try {
+    return JSON.parse(localStorage.getItem(CONFIG_KEY) || 'null')
+  } catch {
+    return null
+  }
+}
+
+// Installed at import time so the Dexie middleware is in place before the
+// database opens; it stays inert until sync is enabled.
+export const mirror = createMirror(db, {
+  persistName: 'atlas-sync-mirror',
+  onLocalMutation: (table, keys) => {
+    if (table === 'attachments') for (const key of keys) engine?.noteLocalAttachment(key)
+  },
+})
+
+let engine: SyncEngine | null = null
+const listeners = new Set<() => void>()
+let view: SyncView = {
+  enabled: false,
+  folderLabel: null,
+  lastPushAt: null,
+  lastPullAt: null,
+  lastError: null,
+  busy: false,
+  peers: [],
+  mode: null,
+  needsPermission: false,
+  supportsElectron: typeof window !== 'undefined' && !!window.atlasDesktop?.sync,
+  supportsFolderPicker: typeof window !== 'undefined' && typeof (window as PickerWindow).showDirectoryPicker === 'function',
+  deviceName: typeof window !== 'undefined' ? deviceIdentity().name : 'Device',
+}
+
+const setView = (patch: Partial<SyncView>) => {
+  view = { ...view, ...patch }
+  for (const listener of listeners) listener()
+}
+
+export const subscribeSync = (listener: () => void) => {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+export const getSyncView = () => view
+export const useSyncStatus = () => useSyncExternalStore(subscribeSync, getSyncView, getSyncView)
+
+async function start(adapter: FolderAdapter, mode: SyncConfig['mode']) {
+  engine?.stop()
+  await mirror.setActive(true)
+  await mirror.reconcile()
+  const { id, name } = deviceIdentity()
+  engine = new SyncEngine(db, mirror.doc, adapter, { deviceId: id, deviceName: name, onStatus: status => setView({ ...status, mode, needsPermission: false }) })
+  setView({ enabled: true, mode, folderLabel: adapter.label, needsPermission: false, lastError: null })
+  engine.start()
+}
+
+// Called once at app start: resumes whatever was configured.
+export async function bootSync() {
+  const config = readConfig()
+  if (!config) return
+  try {
+    if (config.mode === 'electron') {
+      const bridge = window.atlasDesktop?.sync
+      if (!bridge) return
+      await start(electronFolder(config.folder, bridge), 'electron')
+    } else {
+      const handle = await kvGet<PermissionHandle>(HANDLE_KEY)
+      if (!handle) return
+      const permission = handle.queryPermission ? await handle.queryPermission({ mode: 'readwrite' }) : 'granted'
+      if (permission === 'granted') await start(directoryHandleFolder(handle), 'fsaccess')
+      else setView({ mode: 'fsaccess', folderLabel: handle.name, needsPermission: true })
+    }
+  } catch (error) {
+    setView({ lastError: error instanceof Error ? error.message : 'Sync could not start.' })
+  }
+}
+
+// Desktop app: pick a folder with the system dialog.
+export async function enableElectronFolder() {
+  const bridge = window.atlasDesktop?.sync
+  if (!bridge) throw new Error('Folder sync needs the desktop app or a Chromium browser.')
+  const folder = await bridge.chooseFolder()
+  if (!folder) return false
+  localStorage.setItem(CONFIG_KEY, JSON.stringify({ mode: 'electron', folder } satisfies SyncConfig))
+  await start(electronFolder(folder, bridge), 'electron')
+  return true
+}
+
+// Browser: pick a folder with the File System Access API (needs a click).
+export async function enableBrowserFolder() {
+  const picker = (window as PickerWindow).showDirectoryPicker
+  if (!picker) throw new Error('This browser cannot open folders. Use the desktop app, Chrome, or Edge.')
+  const handle = await picker.call(window, { mode: 'readwrite' })
+  await kvSet(HANDLE_KEY, handle)
+  localStorage.setItem(CONFIG_KEY, JSON.stringify({ mode: 'fsaccess' } satisfies SyncConfig))
+  await start(directoryHandleFolder(handle), 'fsaccess')
+  return true
+}
+
+// Browsers forget folder permission between sessions; ask again on a click.
+export async function resumeBrowserFolder() {
+  const handle = await kvGet<PermissionHandle>(HANDLE_KEY)
+  if (!handle) return false
+  const permission = handle.requestPermission ? await handle.requestPermission({ mode: 'readwrite' }) : 'granted'
+  if (permission !== 'granted') return false
+  await start(directoryHandleFolder(handle), 'fsaccess')
+  return true
+}
+
+export async function disableSync() {
+  engine?.stop()
+  engine = null
+  localStorage.removeItem(CONFIG_KEY)
+  await kvDelete(HANDLE_KEY).catch(() => undefined)
+  await mirror.reset()
+  setView({ enabled: false, mode: null, folderLabel: null, peers: [], busy: false, needsPermission: false, lastError: null })
+}
+
+export const syncNow = () => engine?.syncNow() ?? Promise.resolve()
+
+export function setDeviceName(name: string) {
+  localStorage.setItem('atlas-device-name', name.trim() || 'Device')
+  setView({ deviceName: name.trim() || 'Device' })
+}

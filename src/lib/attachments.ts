@@ -20,6 +20,18 @@ const EXTENSIONS: Record<string, string> = {
 }
 export const extensionForType = (type: string) => EXTENSIONS[type] ?? 'bin'
 
+// Blob bytes with a FileReader fallback for environments without blob.arrayBuffer().
+export function blobToBytes(blob: Blob): Promise<Uint8Array> {
+  if (!(blob instanceof Blob)) return Promise.reject(new Error('Stored attachment is not a Blob.'))
+  if (typeof blob.arrayBuffer === 'function') return blob.arrayBuffer().then(buffer => new Uint8Array(buffer))
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsArrayBuffer(blob)
+  })
+}
+
 // Phone photos are several megabytes; a 1800px JPEG keeps backups small.
 async function shrinkImage(blob: Blob): Promise<Blob> {
   if (!['image/jpeg', 'image/webp'].includes(blob.type)) return blob

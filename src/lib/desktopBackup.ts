@@ -3,11 +3,21 @@ import { db } from './db'
 export type DesktopBackupFile = { name: string; path: string; createdAt: number; size: number }
 export type DesktopBackupInfo = { folder: string; latest: DesktopBackupFile | null; count: number }
 
+export type DesktopSyncBridge = {
+  chooseFolder: () => Promise<string | null>
+  list: (folder: string, dir: string) => Promise<{ name: string; size: number; modified: number }[]>
+  read: (folder: string, path: string) => Promise<Uint8Array | null>
+  write: (folder: string, path: string, data: Uint8Array) => Promise<void>
+  remove: (folder: string, path: string) => Promise<void>
+  watch: (folder: string, onChange: () => void) => () => void
+}
+
 type DesktopBridge = {
   writeBackup: (json: string) => Promise<DesktopBackupFile>
   getBackupInfo: () => Promise<DesktopBackupInfo>
   chooseBackupFolder: () => Promise<DesktopBackupInfo | null>
   revealBackupFolder: () => Promise<void>
+  sync?: DesktopSyncBridge
 }
 
 declare global {

@@ -256,8 +256,9 @@ export class AtlasDB extends Dexie {
   rewardActivities!: Table<RewardActivity, string>
   achievementProgress!: Table<AchievementProgress, string>
 
-  constructor() {
-    super('atlas-db')
+  // Tests open extra databases under other names; the app uses the default.
+  constructor(name = 'atlas-db') {
+    super(name)
     this.version(1).stores({
       workspaces: 'id, name, lastModified',
       boards: 'id, workspaceId, updatedAt',

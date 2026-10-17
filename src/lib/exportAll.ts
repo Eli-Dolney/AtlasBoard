@@ -2,7 +2,7 @@ import { db, type Doc } from './db'
 import { ZipWriter } from './zip'
 import { markdownDocument, safeFilename, type MarkdownOptions } from './markdown'
 import { graphToOutline, serializeMarkdown, serializeOpml } from './outline'
-import { extensionForType } from './attachments'
+import { blobToBytes, extensionForType } from './attachments'
 import { tableToCsv } from './csv'
 
 type FlowNode = { id: string; position?: { x: number; y: number }; type?: string; data?: Record<string, unknown> }
@@ -55,7 +55,7 @@ export async function buildMarkdownArchive(workspaceId: string) {
   const attachments = await db.attachments.where('workspaceId').equals(workspaceId).toArray()
   const attachmentFile = new Map(attachments.map(a => [a.id, `attachments/${a.id}.${extensionForType(a.type)}`]))
   for (const attachment of attachments) {
-    zip.add(attachmentFile.get(attachment.id)!, new Uint8Array(await attachment.blob.arrayBuffer()), new Date(attachment.createdAt))
+    zip.add(attachmentFile.get(attachment.id)!, await blobToBytes(attachment.blob), new Date(attachment.createdAt))
     count('images')
   }
   const imagesFrom = (depth: number): MarkdownOptions => ({

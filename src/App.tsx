@@ -12,6 +12,7 @@ import { emitCreateTable, emitCreateTaskList } from './lib/events'
 import type { SearchResult } from './lib/search'
 import { openAtlasItem } from './lib/navigation'
 import { createMindMapForTemplate } from './lib/mindmapCreation'
+import { useSyncStatus } from './lib/sync/syncManager'
 
 const ProjectsPage = lazy(() => import('./features/planner/ProjectsPage'))
 const InboxPage = lazy(() => import('./features/planner/InboxPage'))
@@ -88,6 +89,7 @@ function App() {
   const [rewardsReady,setRewardsReady]=useState(false)
   const [selectedAreas, setSelectedAreas] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('atlas-area-filter') || '[]') } catch { return [] } })
   const areas = useLiveQuery(() => db.areas.where('workspaceId').equals(workspaceId).sortBy('sort'), [workspaceId], [])
+  const sync = useSyncStatus()
   useEffect(() => { void ensureLifeHub(workspaceId).then(() => ensurePlanner(workspaceId)) }, [workspaceId])
   useEffect(() => { localStorage.setItem('atlas-area-filter', JSON.stringify(selectedAreas)) }, [selectedAreas])
   useEffect(()=>{const id=window.setTimeout(()=>setRewardsReady(true),1200);return()=>window.clearTimeout(id)},[])
@@ -381,8 +383,9 @@ function App() {
                   ↓ Install app
                 </button>
               )}
-              <button className="local-save-pill" onClick={() => setSettingsOpen(true)} title="Open data safety settings">
-                <span className="local-save-dot" /> Saved on this device
+              <button className="local-save-pill" onClick={() => setSettingsOpen(true)} title={sync.enabled ? `Syncing through ${sync.folderLabel}` : 'Open data safety settings'}>
+                <span className="local-save-dot" style={sync.lastError ? { background: 'var(--color-error)' } : sync.enabled ? { background: 'var(--color-info)' } : undefined} />{' '}
+                {sync.lastError ? 'Sync needs attention' : sync.busy ? 'Syncing…' : sync.enabled ? 'Synced across devices' : sync.needsPermission ? 'Reconnect sync folder' : 'Saved on this device'}
               </button>
               <AreaFilter areas={areas} selected={selectedAreas} onChange={setSelectedAreas} />
               <button
