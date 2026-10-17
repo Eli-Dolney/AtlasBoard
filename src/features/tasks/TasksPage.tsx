@@ -5,7 +5,8 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCorners,
   useDroppable,
   useSensor,
@@ -239,10 +240,23 @@ export default function TasksPage({ workspaceId }: { workspaceId: string }) {
       }),
     []
   )
+  // Mouse drags start after a short move; touch drags need a press-and-hold so a
+  // plain swipe on the grip still scrolls the board instead of lifting the card.
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
+  // On a phone the board shows one column at a time, so the default autoscroll
+  // (up to 2000px/s) flings a dragged card past every column. Scroll gently there.
+  const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 760px)').matches)
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 760px)')
+    const update = () => setPhone(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+  const autoScroll = useMemo(() => (phone ? { acceleration: 3, threshold: { x: 0.12, y: 0.2 } } : undefined), [phone])
   const chooseList = (id: string) => {
     setListId(id)
     localStorage.setItem('atlas-active-list', id)
@@ -622,7 +636,7 @@ export default function TasksPage({ workspaceId }: { workspaceId: string }) {
               </button>
             </form>
           )}
-          <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActiveDragId(null)}>
+          <DndContext sensors={sensors} autoScroll={autoScroll} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActiveDragId(null)}>
             {view === 'list' ? (
               <div className="planner-card task-rows">
                 {groups && groupField ? (

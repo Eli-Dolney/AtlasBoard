@@ -11,10 +11,18 @@
   cursor: grab;
   border-radius: 6px;
   touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
   padding: 0;
 }
 .task-grip:hover { background: var(--bg-hover); color: var(--text-primary); }
 .task-grip:active { cursor: grabbing; }
+/* A card being dragged (and its overlay) must not let the browser take over the gesture. */
+.task-row.is-dragging, .drag-overlay-card { touch-action: none; }
+/* Phones: a finger-sized grip. */
+@media (max-width: 760px) {
+  .task-grip { width: 32px; height: 36px; font-size: 14px; }
+}
 .task-row.is-dragging { opacity: 0.35; }
 .drag-overlay-card {
   background: var(--bg-primary);
