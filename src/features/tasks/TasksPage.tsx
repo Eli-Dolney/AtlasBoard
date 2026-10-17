@@ -31,6 +31,7 @@ import TaskDetailModal from '../../components/TaskDetailModal'
 import SavedViewsBar from '../../components/views/SavedViewsBar'
 import ViewControls from '../../components/views/ViewControls'
 import { PageHeading } from '../planner/PlannerShared'
+import './task-board.css'
 import './tasks.css'
 
 type Column = Pick<TaskStage, 'id' | 'listId' | 'title' | 'status' | 'sort'>

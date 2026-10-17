@@ -1,0 +1,71 @@
+/* Task board columns and cards. Moved verbatim from index.css/planner.css; load order unchanged. */
+
+.stage-board {
+  display: flex;
+  gap: 15px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+}
+
+.stage-column {
+  width: 270px;
+  flex-shrink: 0;
+  background: var(--bg-tertiary);
+  border-radius: 12px;
+  padding: 15px;
+  min-height: 250px;
+}
+
+.stage-column > h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 16px;
+}
+
+.stage-column h3 small {
+  margin-left: auto;
+  color: var(--text-secondary);
+}
+
+.stage-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+}
+
+.stage-done {
+  background: var(--color-success);
+}
+
+.stage-blocked {
+  background: var(--color-error);
+}
+
+.stage-in-progress {
+  background: var(--color-info);
+}
+
+.task-board-card {
+  flex-wrap: wrap;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-light);
+  border-radius: 9px;
+  padding: 14px;
+  margin-bottom: 10px;
+}
+
+.task-board-card .task-row-title {
+  flex-basis: 75%;
+}
+
+.task-board-card .task-order {
+  margin-left: auto;
+}
+
+@media (max-width:760px) {
+  .stage-board { margin:0 -16px; padding:0 16px 12px; gap:10px; scroll-snap-type:x mandatory; scroll-padding-left:16px; }
+  .stage-column { width:min(270px, 84vw); scroll-snap-align:start; }
+}

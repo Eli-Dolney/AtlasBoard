@@ -1,0 +1,25 @@
+/* Achievement strip. Moved verbatim from index.css/planner.css; load order unchanged. */
+
+.achievement-strip{margin-top:20px;padding:20px}
+
+.achievement-strip header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+
+.achievement-strip header>span{font-size:12px;color:var(--text-tertiary)}
+
+.achievement-strip>div{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+
+.achievement-strip article{position:relative;display:flex;gap:10px;align-items:center;padding:12px;border:1px solid var(--border-light);border-radius:12px;opacity:.46;filter:grayscale(1)}
+
+.achievement-strip article.unlocked{opacity:1;filter:none;background:color-mix(in srgb,var(--brand-primary) 7%,var(--bg-primary))}
+
+.achievement-strip i{font-size:24px;font-style:normal}
+
+.achievement-strip article span{display:flex;flex-direction:column}
+
+.achievement-strip small{color:var(--text-tertiary);font-size:10px}
+
+.achievement-strip em{position:absolute;right:8px;top:6px;color:var(--status-done);font-style:normal}
+
+@media (max-width:900px) {
+  .achievement-strip>div{grid-template-columns:1fr 1fr}
+}

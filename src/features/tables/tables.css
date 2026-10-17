@@ -1,0 +1,142 @@
+/* Tables and table relations. Moved verbatim from index.css/planner.css; load order unchanged. */
+
+.table-container {
+  background: var(--bg-primary);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--border-light);
+}
+
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid var(--border-light);
+  background: var(--bg-secondary);
+}
+
+.table-tabs {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.table-tab {
+  padding: var(--space-sm) var(--space-md);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  border: none;
+  background: transparent;
+}
+
+.table-tab:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.table-tab.active {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table th {
+  padding: var(--space-sm) var(--space-md);
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-light);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.data-table td {
+  padding: var(--space-sm) var(--space-md);
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-light);
+  background: var(--bg-primary);
+  transition: background var(--transition-fast);
+}
+
+.data-table tr:hover td {
+  background: var(--bg-hover);
+}
+
+.data-table-input {
+  width: 100%;
+  padding: var(--space-xs) var(--space-sm);
+  font-size: 0.875rem;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  transition: all var(--transition-fast);
+}
+
+.data-table-input:hover {
+  background: var(--bg-secondary);
+}
+
+.data-table-input:focus {
+  outline: none;
+  background: var(--bg-primary);
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+/* Table relations and rollups */
+
+.column-config { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; font-size: 10px; font-weight: 400; }
+
+.column-config select { font-size: 10px; padding: 1px 4px; border: 1px solid var(--border-light); border-radius: 4px; background: var(--bg-primary); color: var(--text-secondary); max-width: 120px; }
+
+.column-config label { display: inline-flex; align-items: center; gap: 3px; color: var(--text-tertiary); }
+
+.relation-cell { position: relative; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 24px; }
+
+.relation-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--brand-primary) 12%, var(--bg-primary)); color: var(--text-primary); font-size: 12px; max-width: 160px; }
+
+.relation-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.relation-chip button { border: 0; background: none; color: var(--text-tertiary); cursor: pointer; padding: 0; line-height: 1; }
+
+.relation-chip button:hover { color: var(--color-error); }
+
+.relation-add { border: 1px dashed var(--border-light); background: none; border-radius: 999px; width: 22px; height: 22px; color: var(--text-tertiary); cursor: pointer; font-size: 12px; }
+
+.relation-add:hover { color: var(--brand-primary); border-color: var(--brand-primary); }
+
+.relation-picker { position: absolute; z-index: 40; top: 100%; left: 0; min-width: 220px; max-height: 260px; overflow-y: auto; padding: 6px; border-radius: var(--radius-md); background: var(--bg-primary); border: 1px solid var(--border-light); box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16); }
+
+.relation-picker input[type='search'] { width: 100%; margin-bottom: 6px; font-size: 12px; padding: 4px 6px; border: 1px solid var(--border-light); border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); }
+
+.relation-picker label { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 4px; font-size: 12px; cursor: pointer; }
+
+.relation-picker label:hover { background: var(--bg-hover); }
+
+.relation-picker .relation-picker-empty { font-size: 11px; color: var(--text-tertiary); padding: 4px; }
+
+.relation-picker footer { display: flex; justify-content: flex-end; margin-top: 4px; }
+
+.rollup-cell { color: var(--text-secondary); font-variant-numeric: tabular-nums; font-size: 13px; }
+
+.gallery-card-field-value .relation-inline { color: var(--brand-primary); }

@@ -1,0 +1,127 @@
+/* Gallery view. Moved verbatim from index.css/planner.css; load order unchanged. */
+
+/* ============================================
+   GALLERY VIEW
+   ============================================ */
+
+.gallery-view {
+  padding: var(--space-lg);
+}
+
+.gallery-header {
+  display: flex;
+  gap: var(--space-md);
+  margin-bottom: var(--space-xl);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.gallery-table-select,
+.gallery-display-select {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.gallery-table-select label,
+.gallery-display-select label {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.gallery-search {
+  flex: 1;
+  min-width: 200px;
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-lg);
+}
+
+.gallery-card {
+  background: var(--bg-elevated);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-light);
+  overflow: hidden;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.gallery-card:hover {
+  border-color: var(--border-default);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.gallery-card-cover {
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gallery-card-initial {
+  font-size: 3rem;
+  color: white;
+  font-weight: 700;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.gallery-card-content {
+  padding: var(--space-md);
+}
+
+.gallery-card-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: var(--space-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gallery-card-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.gallery-card-field {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+}
+
+.gallery-card-field-label {
+  color: var(--text-tertiary);
+}
+
+.gallery-card-field-value {
+  color: var(--text-secondary);
+}
+
+.gallery-stats {
+  margin-top: var(--space-lg);
+  font-size: 0.875rem;
+  color: var(--text-tertiary);
+}
+
+.gallery-stats-filtered {
+  margin-left: var(--space-xs);
+}
+
+.gallery-empty,
+.gallery-no-results {
+  text-align: center;
+  padding: var(--space-2xl);
+  color: var(--text-secondary);
+  grid-column: 1 / -1;
+}
+
+.gallery-empty-icon {
+  font-size: 3rem;
+  margin-bottom: var(--space-md);
+}

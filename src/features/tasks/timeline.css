@@ -1,0 +1,181 @@
+/* Timeline (Gantt) view. Moved verbatim from index.css/planner.css; load order unchanged. */
+
+/* ============================================
+   GANTT VIEW
+   ============================================ */
+
+.gantt-container {
+  display: flex;
+  height: calc(100vh - 200px);
+  background: var(--bg-elevated);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-light);
+  overflow: hidden;
+}
+
+.gantt-sidebar {
+  width: 280px;
+  min-width: 280px;
+  border-right: 1px solid var(--border-light);
+  display: flex;
+  flex-direction: column;
+}
+
+.gantt-sidebar-header {
+  padding: var(--space-md);
+  font-weight: 600;
+  border-bottom: 1px solid var(--border-light);
+  background: var(--bg-secondary);
+}
+
+.gantt-sidebar-tasks {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.gantt-sidebar-task {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 0 var(--space-md);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.gantt-sidebar-task:hover {
+  background: var(--bg-hover);
+}
+
+.gantt-task-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.gantt-sidebar-task-title {
+  flex: 1;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gantt-sidebar-task-list {
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.gantt-chart {
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: auto;
+  position: relative;
+}
+
+.gantt-header {
+  position: sticky;
+  top: 0;
+  background: var(--bg-secondary);
+  z-index: 10;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.gantt-weeks {
+  display: flex;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.gantt-week {
+  padding: var(--space-xs) var(--space-sm);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-right: 1px solid var(--border-light);
+}
+
+.gantt-days {
+  display: flex;
+}
+
+.gantt-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+  padding: var(--space-xs) 0;
+}
+
+.gantt-day.weekend {
+  background: var(--bg-tertiary);
+}
+
+.gantt-day.today {
+  background: rgba(99, 102, 241, 0.1);
+  color: var(--brand-primary);
+  font-weight: 600;
+}
+
+.gantt-grid {
+  position: relative;
+}
+
+.gantt-grid-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-right: 1px solid var(--border-light);
+}
+
+.gantt-grid-line.weekend {
+  background: var(--bg-tertiary);
+}
+
+.gantt-today-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--brand-primary);
+  z-index: 5;
+}
+
+.gantt-task-bar {
+  position: absolute;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-sm);
+  cursor: pointer;
+  transition: opacity var(--transition-fast);
+  z-index: 2;
+}
+
+.gantt-task-bar:hover {
+  opacity: 0.9;
+}
+
+.gantt-task-bar-label {
+  font-size: 0.75rem;
+  color: white;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gantt-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2xl);
+  text-align: center;
+}
+
+.gantt-empty-icon {
+  font-size: 3rem;
+  margin-bottom: var(--space-md);
+}

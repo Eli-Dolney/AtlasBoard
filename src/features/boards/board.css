@@ -1,0 +1,328 @@
+/* Board canvas chrome: topbar, leftbar, inspector, board switcher, React Flow and mind map rules. Moved verbatim from index.css/planner.css; load order unchanged. */
+
+/* Board Canvas styles */
+
+.topbar {
+  position: absolute;
+  left: var(--space-md);
+  right: var(--space-md);
+  top: var(--space-md);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow: visible;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-light);
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(8px);
+  padding: var(--space-sm) var(--space-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.dark .topbar {
+  background: rgba(30, 41, 59, 0.95);
+  border-color: var(--border-light);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.title-input {
+  width: 100%;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  padding: var(--space-xs) var(--space-sm);
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  outline: none;
+}
+
+.title-input:hover {
+  border-color: var(--border-default);
+}
+
+.title-input:focus {
+  border-color: var(--brand-primary);
+}
+
+.topbar-accent {
+  position: absolute;
+  inset-inline: var(--space-md);
+  bottom: 0;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(to right, transparent, var(--brand-primary), transparent);
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+.toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  overflow: visible;
+}
+
+.toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-light);
+  background: var(--bg-primary);
+  padding: var(--space-xs) var(--space-sm);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.toolbar-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.toolbar-sep {
+  width: 1px;
+  height: 24px;
+  margin: 0 var(--space-sm);
+  background: var(--border-light);
+}
+
+/* Left vertical toolbar */
+
+.leftbar {
+  position: absolute;
+  left: var(--space-md);
+  top: 80px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-light);
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(8px);
+  padding: var(--space-sm);
+  box-shadow: var(--shadow-lg);
+}
+
+.dark .leftbar {
+  background: rgba(30, 41, 59, 0.95);
+}
+
+.leftbar-btn {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-light);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.leftbar-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.section-shell {
+  border-top: 1px solid var(--border-light);
+  background: var(--bg-secondary);
+  padding: var(--space-xl) 0;
+}
+
+/* ============================================
+   FOCUS MODE
+   ============================================ */
+
+.focus-mode-indicator {
+  position: fixed;
+  top: var(--space-lg);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-lg);
+  background: linear-gradient(135deg, #7c3aed, #6366f1);
+  color: white;
+  border-radius: var(--radius-full);
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  animation: slideDown 0.3s ease;
+}
+
+.focus-mode-indicator button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: rgba(255, 255, 255, 0.2);
+  border: none;
+  border-radius: var(--radius-full);
+  color: white;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.focus-mode-indicator button:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* ============================================
+   MIND MAP NODE ENHANCEMENTS
+   ============================================ */
+
+/* React Flow customizations */
+
+.react-flow__node {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.react-flow__node.selected {
+  z-index: 100;
+}
+
+.react-flow__edge-path {
+  stroke: #94a3b8;
+  stroke-width: 2;
+  transition: stroke 0.2s ease;
+}
+
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--brand-primary);
+  stroke-width: 3;
+}
+
+.react-flow__handle {
+  transition: all 0.2s ease;
+}
+
+.react-flow__handle:hover {
+  transform: scale(1.3);
+}
+
+/* MiniMap styling */
+
+.react-flow__minimap {
+  background: var(--bg-primary) !important;
+  border: 1px solid var(--border-light) !important;
+  border-radius: var(--radius-lg) !important;
+  overflow: hidden !important;
+}
+
+.react-flow__minimap-mask {
+  fill: rgba(99, 102, 241, 0.1) !important;
+}
+
+/* Controls styling */
+
+.react-flow__controls {
+  background: var(--bg-primary) !important;
+  border: 1px solid var(--border-light) !important;
+  border-radius: var(--radius-lg) !important;
+  overflow: hidden !important;
+  box-shadow: var(--shadow-md) !important;
+}
+
+.react-flow__controls-button {
+  background: var(--bg-primary) !important;
+  border-bottom: 1px solid var(--border-light) !important;
+  fill: var(--text-secondary) !important;
+  transition: all var(--transition-fast) !important;
+}
+
+.react-flow__controls-button:hover {
+  background: var(--bg-hover) !important;
+  fill: var(--text-primary) !important;
+}
+
+/* Background pattern */
+
+.react-flow__background {
+  background-color: var(--bg-secondary) !important;
+}
+
+/* Mind map node polish */
+
+.react-flow__node.selected > div {
+  box-shadow: 0 0 0 2px var(--brand-primary), var(--shadow-lg);
+}
+
+.react-flow__node:hover > div {
+  box-shadow: var(--shadow-md);
+}
+
+.mindmaps-page{height:100%;display:flex;flex-direction:column}
+
+.mindmaps-canvas{position:relative;flex:1;min-height:0}
+
+.board-switcher{position:absolute;z-index:60;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:color-mix(in srgb,var(--bg-primary) 92%,transparent);border:1px solid var(--border-light);border-radius:10px;box-shadow:var(--shadow-md)}
+
+.board-switcher select,.board-switcher button{border:0;background:var(--bg-secondary);color:var(--text-primary);border-radius:7px;padding:7px 10px;font-size:12px}
+
+.board-switcher button{cursor:pointer}
+
+.board-switcher .danger{color:var(--color-error)}
+
+.board-switcher button:disabled{display:none}
+
+.mind-link-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px}
+
+.mind-link-field{display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:5px;margin:6px 0;font-size:11px;color:#64748b}
+
+.mind-link-field select{min-width:0;border:1px solid #e2e8f0;border-radius:5px;padding:4px;background:white;color:#0f172a}
+
+.mind-link-field button{border:0;border-radius:5px;padding:4px 6px;background:#e2e8f0;cursor:pointer}
+
+.related-maps{margin:8px 0 20px;padding:14px;border:1px solid var(--border-light);border-radius:12px;background:var(--bg-secondary)}
+
+.related-maps header{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+
+.related-maps header>div{display:flex;align-items:center;gap:7px}
+
+.related-maps header small,.related-maps p,.related-maps button small{font-size:11px;color:var(--text-tertiary)}
+
+.related-maps p{margin:0;line-height:1.5}
+
+.related-maps>div{display:grid;gap:6px}
+
+.related-maps button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:9px 10px;border:1px solid var(--border-light);border-radius:9px;background:var(--bg-primary);color:var(--text-primary);text-align:left;cursor:pointer}
+
+.related-maps button:hover{border-color:var(--brand-primary)}
+
+.related-maps button span{display:flex;min-width:0;flex-direction:column}
+
+.related-maps button em{white-space:nowrap;color:var(--brand-primary);font-size:11px;font-style:normal}

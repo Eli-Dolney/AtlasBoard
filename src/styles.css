@@ -1,0 +1,26 @@
+/*
+  Stylesheet entry. One file so Tailwind processes everything in a single pass.
+  index.css holds tokens, resets and shared primitives. The feature files below
+  were split out of it and keep their original place in the cascade: after
+  index.css, before shared.css and planner.css. Do not reorder without checking
+  the cascade.
+*/
+@import 'tailwindcss';
+@import './index.css';
+@import './features/calendar/calendar.css';
+@import './features/tables/tables.css';
+@import './features/boards/board.css';
+@import './features/dashboard/dashboard.css';
+@import './features/templates/templates.css';
+@import './features/notes/notes.css';
+@import './components/pomodoro.css';
+@import './features/focus/focus.css';
+@import './features/habits/habits.css';
+@import './features/goals/goals.css';
+@import './features/tasks/timeline.css';
+@import './features/tables/gallery.css';
+@import './features/docs/docs.css';
+@import './components/settings.css';
+@import './features/dashboard/today.css';
+@import './components/achievements.css';
+@import './components/reward-toast.css';

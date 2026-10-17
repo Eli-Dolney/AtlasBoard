@@ -1,0 +1,56 @@
+/* Mind map page and board inspector overrides (loaded after planner.css). Moved verbatim from index.css/planner.css; load order unchanged. */
+
+.board-switcher {
+  background: var(--bg-primary);
+  padding: 12px 22px;
+  border-bottom: 1px solid var(--border-light);
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.board-switcher select {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.mindmaps-page .board-switcher { position:relative; top:auto; left:auto; transform:none; flex-shrink:0; border-radius:0; box-shadow:none; z-index:10; }
+
+.mindmaps-page .topbar { background:var(--bg-primary); flex-wrap:wrap; gap:8px; box-shadow:var(--shadow-sm); border-radius:12px; }
+
+.mindmaps-page .leftbar { background:var(--bg-primary); box-shadow:var(--shadow-sm); }
+
+.board-inspector { background:var(--bg-primary); color:var(--text-primary); border-color:var(--border-light); border-radius:12px; max-height:calc(100% - 170px); overflow-y:auto; }
+
+.board-inspector input,.board-inspector select { background:var(--bg-secondary); color:var(--text-primary); border:1px solid var(--border-default); border-radius:6px; padding:5px; }
+
+.board-inspector .text-slate-500,.board-inspector .text-slate-600 { color:var(--text-secondary); }
+
+.board-inspector button.bg-slate-200 { background:var(--bg-active); color:var(--text-primary); }
+
+@media (max-width:1200px) {
+  .mindmaps-page .leftbar { top:130px; }
+}
+
+/* Phone widths: the canvas chrome becomes a two-row top bar, a bottom tool strip, and bottom sheets. */
+
+@media (max-width:760px) {
+  .mindmaps-page .topbar { left:8px; right:8px; top:8px; flex-wrap:wrap; gap:6px; padding:8px; }
+  .mindmaps-page .topbar .brand { display:none; }
+  .mindmaps-page .topbar .title-input { text-align:left; }
+  .mindmaps-page .toolbar-group { flex:0 0 100%; flex-wrap:nowrap; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; padding-bottom:2px; }
+  .mindmaps-page .toolbar-group::-webkit-scrollbar { display:none; }
+  .mindmaps-page .toolbar-group .toolbar-btn { flex-shrink:0; white-space:nowrap; }
+  .mindmaps-page .leftbar { top:auto; bottom:8px; left:8px; right:8px; flex-direction:row; max-width:none; overflow-x:auto; scrollbar-width:none; padding:6px; }
+  .mindmaps-page .leftbar::-webkit-scrollbar { display:none; }
+  .mindmaps-page .leftbar .leftbar-btn { flex-shrink:0; }
+  .mindmaps-page .leftbar .toolbar-sep { flex-shrink:0; align-self:center; margin:0 2px; }
+  .board-inspector { top:auto; bottom:64px; left:8px; right:8px; width:auto; transform:none; max-height:45vh; }
+  .board-menu { left:8px !important; right:8px; min-width:0; max-height:min(60vh, calc(100vh - 140px)); overflow-y:auto; }
+}
+
+@media (min-width:761px) {
+  .mindmaps-page .leftbar { top:120px; max-height:calc(100% - 140px); overflow-y:auto; }
+}

@@ -5,6 +5,7 @@ import { hashFor, parseHash, replaceHash } from '../../lib/routes'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../lib/db'
 import { BoardCanvas } from './BoardCanvas'
+import './mindmap-page.css'
 
 export default function MindMapsPage({ workspaceId, selectedAreas, onOpenTools }: { workspaceId: string; selectedAreas: string[]; onOpenTools: (tab: 'kanban' | 'tables' | 'calendar' | 'notes' | 'docs' | 'goals') => void }) {
   const boards = useLiveQuery(() => db.boards.where('workspaceId').equals(workspaceId).sortBy('updatedAt'), [workspaceId], [])

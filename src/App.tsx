@@ -1,4 +1,4 @@
-import './index.css'
+import './styles.css'
 import './planner.css'
 import React, { lazy, Suspense, useEffect, useState } from 'react'
 import AreaFilter from './components/AreaFilter'
