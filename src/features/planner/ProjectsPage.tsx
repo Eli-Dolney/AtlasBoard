@@ -1,4 +1,5 @@
 import { useAction } from './plannerHooks'
+import { hashFor } from '../../lib/routes'
 import { activeWorkspaceTasks } from '../../lib/tasks'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -161,12 +162,10 @@ function ProjectDetail({ project, close }: { project: Project; close: () => void
   const save = (patch: Partial<Project>) =>
     action.run(() => db.projects.update(project.id, { ...patch, updatedAt: Date.now() }))
   const openList = (id: string) => {
-    localStorage.setItem('atlas-active-list', id)
-    window.location.hash = '/tasks'
+    window.location.hash = hashFor('tasks', 'list', id)
   }
   const openBoard = (id: string) => {
-    localStorage.setItem('atlas-active-board', id)
-    window.location.hash = '/mind'
+    window.location.hash = hashFor('mind', id)
   }
   const create = (kind: 'list' | 'note' | 'board') =>
     action.run(async () => {

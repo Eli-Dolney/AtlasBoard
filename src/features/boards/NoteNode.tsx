@@ -3,7 +3,7 @@ import { Handle, Position, type NodeProps, useReactFlow } from '@reactflow/core'
 import { NodeToolbar } from '@reactflow/node-toolbar'
 import { RichTextEditor } from '../../components/RichTextEditor'
 import { db, type Task } from '../../lib/db'
-import { emitOpenTask } from '../../lib/events'
+import { openAtlasItem } from '../../lib/navigation'
 
 import { getActiveWorkspaceId } from '../../lib/workspace'
 
@@ -61,7 +61,7 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
       nodeId: id
     }
     await db.tasks.put(task)
-    emitOpenTask({ taskId: task.id, view: 'list' })
+    openAtlasItem('task', task.id)
   }
 
   useEffect(() => {

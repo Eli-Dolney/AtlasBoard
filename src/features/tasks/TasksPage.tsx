@@ -22,7 +22,8 @@ import { applyView, dateForBucket, deleteView, emptyViewConfig, groupItems, isSa
 import { TASK_VIEW_SCOPE, taskFields } from '../../lib/taskFields'
 import { setTaskCompleted } from '../../lib/life'
 import { useAtlasItemSelection } from '../../lib/itemSelection'
-import { onOpenTask, onCreateTaskList } from '../../lib/events'
+import { onCreateTaskList } from '../../lib/events'
+import { parseHash } from '../../lib/routes'
 import { inSelectedAreas, useAreaSelection } from '../../lib/areaSelection'
 import { openAtlasItem } from '../../lib/navigation'
 import TaskDetailModal from '../../components/TaskDetailModal'
@@ -184,7 +185,20 @@ export default function TasksPage({ workspaceId }: { workspaceId: string }) {
     []
   )
   const areas = useAreaSelection()
-  const [listId, setListId] = useState(() => localStorage.getItem('atlas-active-list') ?? '')
+  // "#/tasks/list/<id>" picks a list; otherwise the last one used is remembered.
+  const listFromHash = () => {
+    const { route, params } = parseHash(window.location.hash)
+    return route === 'tasks' && params[0] === 'list' ? params[1] ?? '' : null
+  }
+  const [listId, setListId] = useState(() => listFromHash() ?? localStorage.getItem('atlas-active-list') ?? '')
+  useEffect(() => {
+    const onHash = () => {
+      const id = listFromHash()
+      if (id !== null) setListId(id)
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
   const [view, setView] = useState<'list' | 'board'>(() => (localStorage.getItem('atlas-task-view') === 'board' ? 'board' : 'list')),
     [query, setQuery] = useState(''),
     [title, setTitle] = useState(''),
@@ -196,7 +210,6 @@ export default function TasksPage({ workspaceId }: { workspaceId: string }) {
     [activeViewId, setActiveViewId] = useState<string | null>(() => localStorage.getItem('atlas-task-saved-view'))
   const loadedViewRef = useRef<string | null>(null)
   const [selectedTaskId, selectTask] = useAtlasItemSelection('task')
-  useEffect(() => onOpenTask(({ taskId }) => selectTask(taskId)), [selectTask])
   useEffect(() => localStorage.setItem('atlas-task-view', view), [view])
   useEffect(() => {
     if (activeViewId) localStorage.setItem('atlas-task-saved-view', activeViewId)

@@ -11,7 +11,7 @@ import type { SearchResult } from './lib/search'
 import { openAtlasItem } from './lib/navigation'
 import { createMindMapForTemplate } from './lib/mindmapCreation'
 import { useSyncStatus } from './lib/sync/syncManager'
-import { ROUTES, routeFromHash, type Route } from './lib/routes'
+import { ROUTES, hashFor, routeFromHash, type Route } from './lib/routes'
 import { ensureWorkspaceReady, getActiveWorkspaceId, setActiveWorkspaceId } from './lib/workspace'
 import { WorkspaceProvider } from './components/WorkspaceProvider'
 import WorkspaceSwitcher from './components/WorkspaceSwitcher'
@@ -160,15 +160,15 @@ function App() {
 
   const handleSearchResult = (result: SearchResult) => {
     if ((result.type === 'board' || result.type === 'node') && result.boardId) {
-      localStorage.setItem('atlas-active-board', result.boardId)
-      if(result.nodeId) localStorage.setItem('atlas-focus-mind-node',result.nodeId)
-      navigate('mind')
-      setTimeout(()=>window.dispatchEvent(new CustomEvent('atlas-focus-mind-node',{detail:{boardId:result.boardId,nodeId:result.nodeId}})),150)
+      window.location.hash = result.nodeId ? hashFor('mind', result.boardId, 'node', result.nodeId) : hashFor('mind', result.boardId)
       return
     }
-    if (result.type === 'task' || result.type === 'list') {
-      navigate('tasks')
-      if (result.type === 'task' && result.itemId) openAtlasItem('task',result.itemId)
+    if (result.type === 'list') {
+      window.location.hash = result.listId ? hashFor('tasks', 'list', result.listId) : hashFor('tasks')
+      return
+    }
+    if (result.type === 'task' && result.itemId) {
+      openAtlasItem('task', result.itemId)
       return
     }
     if(result.itemId&&(result.type==='event'||result.type==='goal'||result.type==='note'||result.type==='doc'||result.type==='project'||result.type==='idea'||result.type==='journal')){openAtlasItem(result.type,result.itemId);return}
@@ -179,12 +179,9 @@ function App() {
 
   const handleTemplateSelect = async (templateId: string, templateName?:string) => {
     // Templates always start a fresh map, protecting the user's current web.
-    await createMindMapForTemplate(workspaceId,selectedAreas[0]||'area-personal',templateName||'New Mind Map')
-    localStorage.setItem('atlas-pending-template',templateId)
-    navigate('mind')
-    setTimeout(() => {
-      if(localStorage.getItem('atlas-pending-template')===templateId) window.dispatchEvent(new CustomEvent('insert-template', { detail: templateId }))
-    }, 250)
+    const boardId = await createMindMapForTemplate(workspaceId,selectedAreas[0]||'area-personal',templateName||'New Mind Map')
+    // The new map opens with the template id in the address; the canvas applies it once loaded.
+    window.location.hash = hashFor('mind', boardId, 'template', templateId)
   }
 
   const commands: Command[] = [

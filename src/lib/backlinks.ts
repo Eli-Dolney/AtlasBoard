@@ -1,4 +1,5 @@
 import { db } from './db'
+import { hashFor } from './routes'
 
 export type LinkableItemType = 'task' | 'event' | 'note' | 'doc' | 'goal'
 
@@ -37,8 +38,5 @@ export async function findMindMapBacklinks(workspaceId:string,type:LinkableItemT
 }
 
 export function openMindMapBacklink(link:Pick<MindMapBacklink,'boardId'|'nodeId'>){
-  localStorage.setItem('atlas-active-board',link.boardId)
-  localStorage.setItem('atlas-focus-mind-node',link.nodeId)
-  window.location.hash='/mind'
-  setTimeout(()=>window.dispatchEvent(new CustomEvent('atlas-focus-mind-node',{detail:link})),150)
+  window.location.hash=hashFor('mind',link.boardId,'node',link.nodeId)
 }

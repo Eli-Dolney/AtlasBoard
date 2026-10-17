@@ -6,6 +6,10 @@ export type BoardCanvasProps = {
   workspaceId: string
   areaId?: string
   onOpenTools?: (tab: 'kanban' | 'tables' | 'calendar' | 'notes' | 'docs' | 'goals') => void
+  // From the address: a node to centre on, or a template to apply, once loaded.
+  focusNodeId?: string
+  templateId?: string
+  onHashConsumed?: () => void
 }
 
 // Node data interface for type safety

@@ -35,6 +35,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { openAtlasItem } from '../../lib/navigation'
 import OutlinePanel from './OutlinePanel'
 import { graphToOutline, outlineToGraph, parseOutlineFile } from '../../lib/outline'
+import { hashFor } from '../../lib/routes'
 import { hierarchicalLayout, radialLayout } from './boardLayouts'
 import type { BoardCanvasProps, CanvasNode, NodeData } from './boardTypes'
 import { useBoardDocument } from './useBoardDocument'
@@ -55,7 +56,7 @@ const nodeTypes = {
 
 const edgeTypes = { labeled: LabeledEdge }
 
-export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, areaId = 'area-personal', onOpenTools }) => {
+export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, areaId = 'area-personal', onOpenTools, focusNodeId, templateId, onHashConsumed }) => {
   // Keep React Flow's configuration references stable across state updates and
   // Vite hot reloads; changing either reference makes the canvas rebuild nodes.
   const flowNodeTypes = useMemo(() => nodeTypes, [])
@@ -198,18 +199,16 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
 
   const handleSearchResult = useCallback((result: SearchResult) => {
     if ((result.type === 'board' || result.type === 'node') && result.boardId) {
-      localStorage.setItem('atlas-active-board', result.boardId)
-      if (result.nodeId) localStorage.setItem('atlas-focus-mind-node', result.nodeId)
-      window.dispatchEvent(new CustomEvent('atlas-focus-mind-node', {detail: {boardId:result.boardId, nodeId:result.nodeId}}))
+      window.location.hash = result.nodeId ? hashFor('mind', result.boardId, 'node', result.nodeId) : hashFor('mind', result.boardId)
       return
     }
     if (result.itemId && (result.type === 'task' || result.type === 'event' || result.type === 'note' || result.type === 'doc' || result.type === 'goal' || result.type === 'project' || result.type === 'idea' || result.type === 'journal')) {
       openAtlasItem(result.type, result.itemId)
       return
     }
-    if (result.type === 'list') { if (result.listId) localStorage.setItem('atlas-active-list', result.listId); onOpenTools?.('kanban') }
+    if (result.type === 'list') window.location.hash = result.listId ? hashFor('tasks', 'list', result.listId) : hashFor('tasks')
     if (result.type === 'habit') window.location.hash = '/habits'
-  }, [onOpenTools])
+  }, [])
 
   const attachNodeToSelection = useCallback(
     (type: 'note' | 'checklist', data: NodeData) => {
@@ -335,14 +334,11 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
     rfInstance.current?.setCenter(target.position.x+80,target.position.y+40,{zoom:1.2,duration:500})
     return true
   },[nodesRef, setNodes])
-  useEffect(()=>{
-    if(!loaded)return
-    const pending=localStorage.getItem('atlas-focus-mind-node')
-    if(pending&&focusNodeById(pending))localStorage.removeItem('atlas-focus-mind-node')
-    const onFocus=(event:Event)=>{const detail=(event as CustomEvent<{boardId?:string;nodeId?:string}>).detail;if((!detail.boardId||detail.boardId===boardId)&&detail.nodeId)focusNodeById(detail.nodeId)}
-    window.addEventListener('atlas-focus-mind-node',onFocus)
-    return()=>window.removeEventListener('atlas-focus-mind-node',onFocus)
-  },[boardId,focusNodeById,loaded])
+  // "#/mind/<board>/node/<id>": centre that node once the board has loaded.
+  useEffect(() => {
+    if (!loaded || !focusNodeId) return
+    if (focusNodeById(focusNodeId)) onHashConsumed?.()
+  }, [focusNodeId, focusNodeById, loaded, onHashConsumed])
   const [showMinimap, setShowMinimap] = useState(true)
   const [showUI, setShowUI] = useState(true)
   const [snapToGrid, setSnapToGrid] = useState(true)
@@ -1070,20 +1066,21 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
     [createNode, edges, nodes, setEdges, setNodes, setTitle]
   )
 
+  // "#/mind/<board>/template/<id>": apply the template once, after loading.
+  const appliedTemplate = useRef<string | null>(null)
   useEffect(() => {
-    const handleInsertTemplate = async (event: Event) => {
-      const requested=(event as CustomEvent<string>).detail
-      if(!loaded){localStorage.setItem('atlas-pending-template',requested);return}
-      localStorage.removeItem('atlas-pending-template')
-      const id = resolveMindMapTemplateId(requested)
+    if (!loaded || !templateId || appliedTemplate.current === templateId) return
+    appliedTemplate.current = templateId
+    void (async () => {
+      const id = resolveMindMapTemplateId(templateId)
       if (id) insertTemplate(id, true)
-      else { const custom=await db.templates.get(requested);if(custom)await applyTemplateReplace(custom) }
-    }
-    window.addEventListener('insert-template', handleInsertTemplate)
-    const pending=localStorage.getItem('atlas-pending-template')
-    if(loaded&&pending)void handleInsertTemplate(new CustomEvent('insert-template',{detail:pending}))
-    return () => window.removeEventListener('insert-template', handleInsertTemplate)
-  }, [applyTemplateReplace, insertTemplate,loaded])
+      else {
+        const custom = await db.templates.get(templateId)
+        if (custom) await applyTemplateReplace(custom)
+      }
+      onHashConsumed?.()
+    })()
+  }, [applyTemplateReplace, insertTemplate, loaded, onHashConsumed, templateId])
 
   // --- visibility helpers (focus/hoist and collapsed branches)
   const buildChildrenMap = useCallback(() => {

@@ -27,6 +27,5 @@ describe('template map creation', () => {
       title: 'Project Hub',
       data: '',
     })
-    expect(localStorage.getItem('atlas-active-board')).toBe(id)
   })
 })

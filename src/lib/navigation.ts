@@ -1,25 +1,32 @@
-export type AtlasItemType='task'|'event'|'note'|'doc'|'goal'|'project'|'idea'|'journal'
+import { hashFor, parseHash, type Route } from './routes'
 
-const routes:Record<AtlasItemType,string>={task:'tasks',event:'calendar',note:'notes',doc:'docs',goal:'goals',project:'projects',idea:'inbox',journal:'journal'}
-const storageKey='atlas-open-item'
+export type AtlasItemType = 'task' | 'event' | 'note' | 'doc' | 'goal' | 'project' | 'idea' | 'journal'
 
-export function openAtlasItem(type:AtlasItemType,id:string){
-  const detail={type,id}
-  localStorage.setItem(storageKey,JSON.stringify(detail))
-  window.location.hash=`/${routes[type]}`
-  setTimeout(()=>{
-    window.dispatchEvent(new CustomEvent('atlas-open-item',{detail}))
-    if(type==='task')window.dispatchEvent(new CustomEvent('open-task',{detail:{taskId:id}}))
-  },100)
+export const ITEM_ROUTES: Record<AtlasItemType, Route> = {
+  task: 'tasks',
+  event: 'calendar',
+  note: 'notes',
+  doc: 'docs',
+  goal: 'goals',
+  project: 'projects',
+  idea: 'inbox',
+  journal: 'journal',
 }
 
-export function consumePendingItem(type:AtlasItemType){
-  try{
-    const raw=localStorage.getItem(storageKey)
-    if(!raw)return null
-    const pending=JSON.parse(raw) as {type?:string;id?:string}
-    if(pending.type!==type||!pending.id)return null
-    localStorage.removeItem(storageKey)
-    return pending.id
-  }catch{return null}
+// First segments that mean something other than "an item id".
+const RESERVED = new Set(['list', 'node', 'template'])
+
+// Jumps to an item on its page: the id travels in the hash, so the link can
+// be bookmarked and the page reacts to hashchange like any other navigation.
+export function openAtlasItem(type: AtlasItemType, id: string) {
+  window.location.hash = hashFor(ITEM_ROUTES[type], id)
+}
+
+export const itemHash = (type: AtlasItemType, id?: string | null) => hashFor(ITEM_ROUTES[type], id ?? undefined)
+
+// The item id in the current hash for this type's page, if any.
+export function itemIdFromHash(type: AtlasItemType, hash = typeof window !== 'undefined' ? window.location.hash : '') {
+  const { route, params } = parseHash(hash)
+  if (route !== ITEM_ROUTES[type] || !params[0] || RESERVED.has(params[0])) return null
+  return params[0]
 }

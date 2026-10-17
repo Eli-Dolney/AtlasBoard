@@ -1,14 +1,27 @@
-import { useEffect, useState } from 'react'
-import { consumePendingItem, type AtlasItemType } from './navigation'
+import { useCallback, useEffect, useState } from 'react'
+import { itemHash, itemIdFromHash, type AtlasItemType } from './navigation'
+import { replaceHash } from './routes'
 
-export function useAtlasItemSelection(type:AtlasItemType){
-  const [selectedId,setSelectedId]=useState<string|null>(()=>consumePendingItem(type))
-  useEffect(()=>{
-    const pending=consumePendingItem(type)
-    if(pending)setSelectedId(pending)
-    const onOpen=(event:Event)=>{const detail=(event as CustomEvent<{type?:string;id?:string}>).detail;if(detail.type===type&&detail.id){localStorage.removeItem('atlas-open-item');setSelectedId(detail.id)}}
-    window.addEventListener('atlas-open-item',onOpen)
-    return()=>window.removeEventListener('atlas-open-item',onOpen)
-  },[type])
-  return [selectedId,setSelectedId] as const
+// A page's selected item, kept in the hash: "#/docs/<id>". Opening an item
+// from elsewhere (search, backlinks, calendar) is just a hash change, and a
+// selection made on the page updates the address without a history entry.
+export function useAtlasItemSelection(type: AtlasItemType) {
+  const [selectedId, setSelectedId] = useState<string | null>(() => itemIdFromHash(type))
+  useEffect(() => {
+    const onHash = () => {
+      const id = itemIdFromHash(type)
+      if (id) setSelectedId(id)
+    }
+    onHash()
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [type])
+  const select = useCallback(
+    (id: string | null) => {
+      setSelectedId(id)
+      replaceHash(itemHash(type, id))
+    },
+    [type]
+  )
+  return [selectedId, select] as const
 }
