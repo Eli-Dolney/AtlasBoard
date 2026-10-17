@@ -205,6 +205,12 @@ export type JournalEntry = { id: string; workspaceId: string; journalId: string;
 export type DailyPlan = { id: string; workspaceId: string; date: string; taskIds: string[]; updatedAt: number }
 export type TaskStage = { id: string; listId: string; title: string; status: NonNullable<Task['status']>; sort: number }
 
+// Saved filter/sort/group configurations for tasks ('tasks') or a table ('table:<id>').
+export type ViewFilterRule = { id: string; field: string; op: string; value?: string }
+export type ViewSortRule = { field: string; direction: 'asc' | 'desc' }
+export type ViewConfig = { filters: ViewFilterRule[]; sort: ViewSortRule[]; groupBy?: string; layout?: 'list' | 'board' }
+export type SavedView = { id: string; workspaceId: string; scope: string; name: string; config: ViewConfig; sort: number; createdAt: number; updatedAt: number }
+
 // Images pasted or dropped into documents, notes, and journals. Stored as
 // blobs so page HTML stays small; content refers to them as atlas-attachment:<id>.
 export type Attachment = { id: string; workspaceId: string; name: string; type: string; size: number; blob: Blob; createdAt: number }
@@ -215,6 +221,7 @@ export class AtlasDB extends Dexie {
   focusTimers!: Table<FocusTimerState, string>
   attachments!: Table<Attachment, string>
   taskLabels!: Table<TaskLabel, string>
+  views!: Table<SavedView, string>
   projects!: Table<Project, string>
   ideas!: Table<Idea, string>
   journals!: Table<Journal, string>
@@ -349,8 +356,12 @@ export class AtlasDB extends Dexie {
     this.version(12).stores({
       taskLabels: 'id, workspaceId, sort',
     })
+    this.version(13).stores({
+      views: 'id, workspaceId, scope, sort',
+    })
     this.attachments = this.table('attachments')
     this.taskLabels = this.table('taskLabels')
+    this.views = this.table('views')
     this.focusTimers = this.table('focusTimers')
     this.projects = this.table('projects')
     this.ideas = this.table('ideas')

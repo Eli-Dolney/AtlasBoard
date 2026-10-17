@@ -181,6 +181,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
       await db.achievementProgress.clear()
       await db.attachments.clear()
       await db.taskLabels.clear()
+      await db.views.clear()
 
       // Clear the welcome shown flag
       localStorage.removeItem('atlas-welcome-shown')

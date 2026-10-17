@@ -4,6 +4,10 @@ import { onCreateTable } from '../../lib/events'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { tableToCsv } from '../../lib/csv'
 import { downloadText, safeFilename } from '../../lib/markdown'
+import { applyView, deleteView, emptyViewConfig, groupItems, isSameConfig, saveView, updateView, type ViewConfig } from '../../lib/views'
+import { tableFields, tableViewScope } from '../../lib/tableFields'
+import SavedViewsBar from '../../components/views/SavedViewsBar'
+import ViewControls from '../../components/views/ViewControls'
 
 // Column type icons
 const columnTypeIcons: Record<string, string> = {
@@ -25,6 +29,9 @@ export default function TablesView({ workspaceId }: { workspaceId: string }) {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [editingColumnId, setEditingColumnId] = useState<string | null>(null)
   const [editingTableId, setEditingTableId] = useState<string | null>(null)
+  // Filter/sort/group settings and the chosen saved view, remembered per table.
+  const [viewConfigs, setViewConfigs] = useState<Record<string, ViewConfig>>({})
+  const [activeViewIds, setActiveViewIds] = useState<Record<string, string | null>>({})
 
   // Auto-select first table if none selected
   useEffect(() => {
@@ -50,6 +57,39 @@ export default function TablesView({ workspaceId }: { workspaceId: string }) {
     [activeId],
     [] as TableRow[]
   )
+
+  const savedViews = useLiveQuery(
+    async () => (activeId ? db.views.where('scope').equals(tableViewScope(activeId)).sortBy('sort') : []),
+    [activeId],
+    []
+  )
+  const viewConfig = (activeId && viewConfigs[activeId]) || emptyViewConfig()
+  const setViewConfig = (config: ViewConfig) => activeId && setViewConfigs(prev => ({ ...prev, [activeId]: config }))
+  const activeViewId = activeId ? (activeViewIds[activeId] ?? null) : null
+  const activeView = savedViews.find(v => v.id === activeViewId) ?? null
+  const fields = useMemo(() => tableFields(columns), [columns])
+  const displayRows = useMemo(() => applyView(rows, viewConfig, fields), [rows, viewConfig, fields])
+  const groupField = viewConfig.groupBy ? fields.find(f => f.id === viewConfig.groupBy) : undefined
+  const selectView = (id: string | null) => {
+    if (!activeId) return
+    setActiveViewIds(prev => ({ ...prev, [activeId]: id }))
+    const saved = id ? savedViews.find(v => v.id === id) : null
+    setViewConfigs(prev => ({ ...prev, [activeId]: saved ? saved.config : emptyViewConfig() }))
+  }
+  const renderRows = (render: (row: TableRow, index: number) => React.ReactNode) => {
+    if (!groupField) return displayRows.map(render)
+    let index = 0
+    return groupItems(displayRows, groupField)
+      .filter(group => group.items.length)
+      .flatMap(group => [
+        <tr key={`group-${group.key}`} className="table-group-row">
+          <td colSpan={columns.length + 2}>
+            <span className="view-group-swatch" style={group.color ? { background: group.color } : undefined} /> {group.label} <small>{group.items.length}</small>
+          </td>
+        </tr>,
+        ...group.items.map(row => render(row, index++)),
+      ])
+  }
 
   const addTable = useCallback(async () => {
     const id = `tbl_${Date.now()}`
@@ -247,6 +287,28 @@ export default function TablesView({ workspaceId }: { workspaceId: string }) {
         </div>
       </div>
 
+      {activeTable && (
+        <div className="table-view-bar">
+          <SavedViewsBar
+            views={savedViews}
+            activeId={activeViewId}
+            dirty={activeView ? !isSameConfig(viewConfig, activeView.config) : false}
+            defaultLabel="All rows"
+            onSelect={selectView}
+            onSave={name => void saveView(workspaceId, tableViewScope(activeTable.id), name, viewConfig).then(id => setActiveViewIds(prev => ({ ...prev, [activeTable.id]: id })))}
+            onUpdate={() => activeView && void updateView(activeView.id, { config: viewConfig })}
+            onRename={name => activeView && void updateView(activeView.id, { name })}
+            onDelete={() => activeView && void deleteView(activeView.id).then(() => selectView(null))}
+          />
+          <ViewControls fields={fields} config={viewConfig} onChange={setViewConfig} />
+          {displayRows.length !== rows.length && (
+            <span className="text-caption">
+              {displayRows.length} of {rows.length} rows
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Table Content */}
       {activeTable && columns && rows && (
         <div className="table-wrapper" style={{ maxHeight: 'calc(60vh - 60px)', overflow: 'auto' }}>
@@ -321,7 +383,7 @@ export default function TablesView({ workspaceId }: { workspaceId: string }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, rowIndex) => (
+              {renderRows((r, rowIndex) => (
                 <tr key={r.id} className="group">
                   <td className="text-center" style={{ color: 'var(--text-tertiary)' }}>
                     {rowIndex + 1}

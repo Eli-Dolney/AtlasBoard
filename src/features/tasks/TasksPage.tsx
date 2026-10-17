@@ -1,5 +1,5 @@
 import { useAction } from '../planner/plannerHooks'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   DndContext,
@@ -18,16 +18,27 @@ import { CSS } from '@dnd-kit/utilities'
 import { db, type Task, type TaskLabel, type TaskStage } from '../../lib/db'
 import { createTask, moveTask, setTaskStatus, taskStatuses, workspaceTasks } from '../../lib/planner'
 import { archiveDoneTasks, archiveTask, checklistProgress, dropTask, dueBadge } from '../../lib/tasks'
+import { applyView, dateForBucket, deleteView, emptyViewConfig, groupItems, isSameConfig, saveView, updateView, type FieldDef, type Group, type ViewConfig } from '../../lib/views'
+import { TASK_VIEW_SCOPE, taskFields } from '../../lib/taskFields'
 import { setTaskCompleted } from '../../lib/life'
 import { useAtlasItemSelection } from '../../lib/itemSelection'
 import { onOpenTask, onCreateTaskList } from '../../lib/events'
 import { inSelectedAreas, useAreaSelection } from '../../lib/areaSelection'
 import { openAtlasItem } from '../../lib/navigation'
 import TaskDetailModal from '../../components/TaskDetailModal'
+import SavedViewsBar from '../../components/views/SavedViewsBar'
+import ViewControls from '../../components/views/ViewControls'
 import { PageHeading } from '../planner/PlannerShared'
 import './tasks.css'
 
 type Column = Pick<TaskStage, 'id' | 'listId' | 'title' | 'status' | 'sort'>
+// Sortable ids carry the column so a task shown in two label columns stays unique.
+const SEP = '::'
+const sortableId = (groupKey: string, taskId: string) => `${groupKey}${SEP}${taskId}`
+const parseSortableId = (id: string) => {
+  const at = id.lastIndexOf(SEP)
+  return at < 0 ? { groupKey: '', taskId: id } : { groupKey: id.slice(0, at), taskId: id.slice(at + SEP.length) }
+}
 
 type CardProps = {
   task: Task
@@ -37,6 +48,7 @@ type CardProps = {
   stage?: Column
   board: boolean
   overlay?: boolean
+  dragDisabled?: boolean
   onToggleDone: (done: boolean) => void
   onOpen: () => void
   onStage: (stage: Column) => void
@@ -107,8 +119,9 @@ function TaskCardBody({ task, labels, subtaskCount, columns, stage, board, overl
   )
 }
 
-function SortableTaskCard(props: CardProps) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: props.task.id, disabled: !!props.task.archived })
+function SortableTaskCard(props: CardProps & { sortableId: string }) {
+  const disabled = !!props.task.archived || !!props.dragDisabled
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: props.sortableId, disabled })
   return (
     <article
       ref={setNodeRef}
@@ -119,7 +132,15 @@ function SortableTaskCard(props: CardProps) {
         {...props}
         grip={
           !props.task.archived && (
-            <button ref={setActivatorNodeRef} className="task-grip" aria-label={`Drag ${props.task.title}`} {...attributes} {...listeners}>
+            <button
+              ref={setActivatorNodeRef}
+              className="task-grip"
+              aria-label={`Drag ${props.task.title}`}
+              title={props.dragDisabled ? 'Remove the sort to arrange by hand' : 'Drag to move'}
+              disabled={disabled}
+              {...attributes}
+              {...listeners}
+            >
               ⋮⋮
             </button>
           )
@@ -129,13 +150,13 @@ function SortableTaskCard(props: CardProps) {
   )
 }
 
-function BoardColumn({ column, children, count }: { column: Column; children: React.ReactNode; count: number }) {
-  const { setNodeRef, isOver } = useDroppable({ id: `column:${column.id}` })
+function BoardColumn({ id, title, count, dotClass, color, children }: { id: string; title: string; count: number; dotClass?: string; color?: string; children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id })
   return (
     <section ref={setNodeRef} className={`stage-column ${isOver ? 'is-over' : ''}`}>
       <h3>
-        <span className={`stage-dot stage-${column.status}`} />
-        {column.title}
+        <span className={`stage-dot ${dotClass ?? ''}`} style={color ? { background: color } : undefined} />
+        {title}
         <small>{count}</small>
       </h3>
       {children}
@@ -156,19 +177,40 @@ export default function TasksPage({ workspaceId }: { workspaceId: string }) {
   )
   const allTasks = useLiveQuery(() => workspaceTasks(workspaceId), [workspaceId], [])
   const labels = useLiveQuery(() => db.taskLabels.where('workspaceId').equals(workspaceId).sortBy('sort'), [workspaceId], [])
+  const areaRecords = useLiveQuery(() => db.areas.where('workspaceId').equals(workspaceId).sortBy('sort'), [workspaceId], [])
+  const savedViews = useLiveQuery(
+    () => db.views.where('scope').equals(TASK_VIEW_SCOPE).filter(v => v.workspaceId === workspaceId).sortBy('sort'),
+    [workspaceId],
+    []
+  )
   const areas = useAreaSelection()
   const [listId, setListId] = useState(() => localStorage.getItem('atlas-active-list') ?? '')
   const [view, setView] = useState<'list' | 'board'>(() => (localStorage.getItem('atlas-task-view') === 'board' ? 'board' : 'list')),
     [query, setQuery] = useState(''),
-    [status, setStatus] = useState(''),
     [title, setTitle] = useState(''),
     [newList, setNewList] = useState(''),
     [editStages, setEditStages] = useState(false),
     [showArchived, setShowArchived] = useState(false),
-    [activeDragId, setActiveDragId] = useState<string | null>(null)
+    [activeDragId, setActiveDragId] = useState<string | null>(null),
+    [viewConfig, setViewConfig] = useState<ViewConfig>(emptyViewConfig),
+    [activeViewId, setActiveViewId] = useState<string | null>(() => localStorage.getItem('atlas-task-saved-view'))
+  const loadedViewRef = useRef<string | null>(null)
   const [selectedTaskId, selectTask] = useAtlasItemSelection('task')
   useEffect(() => onOpenTask(({ taskId }) => selectTask(taskId)), [selectTask])
   useEffect(() => localStorage.setItem('atlas-task-view', view), [view])
+  useEffect(() => {
+    if (activeViewId) localStorage.setItem('atlas-task-saved-view', activeViewId)
+    else localStorage.removeItem('atlas-task-saved-view')
+  }, [activeViewId])
+  // Load the remembered view's settings once its record arrives.
+  useEffect(() => {
+    if (!activeViewId || loadedViewRef.current === activeViewId) return
+    const saved = savedViews.find(v => v.id === activeViewId)
+    if (!saved) return
+    loadedViewRef.current = activeViewId
+    setViewConfig(saved.config)
+    if (saved.config.layout) setView(saved.config.layout)
+  }, [activeViewId, savedViews])
   const action = useAction()
   const activeList = lists.find(l => l.id === listId)
   const stages = useLiveQuery(
@@ -199,14 +241,20 @@ export default function TasksPage({ workspaceId }: { workspaceId: string }) {
     for (const t of tasks) if (t.parentId) counts.set(t.parentId, (counts.get(t.parentId) ?? 0) + 1)
     return counts
   }, [tasks])
-  const visible = allTasks.filter(
+  const fields = useMemo(() => taskFields({ lists, areas: areaRecords, labels, tasks }), [lists, areaRecords, labels, tasks])
+  const base = allTasks.filter(
     t =>
       (showArchived ? !!t.archived : !t.archived) &&
       (!activeList || t.listId === activeList.id) &&
       inSelectedAreas(t.areaId, areas) &&
-      (!status || t.status === status) &&
       `${t.title} ${t.tags?.join(' ') ?? ''}`.toLowerCase().includes(query.toLowerCase())
   )
+  const visible = applyView(base, viewConfig, fields)
+  const dragDisabled = viewConfig.sort.length > 0
+  const groupField: FieldDef<Task> | undefined = viewConfig.groupBy ? fields.find(f => f.id === viewConfig.groupBy) : undefined
+  // The board groups by stage unless the view asks for another property.
+  const boardGroupField = view === 'board' && groupField && groupField.id !== 'status' ? groupField : undefined
+  const groups: Group<Task>[] | null = groupField ? groupItems(visible, groupField) : null
   const columns: Column[] = [
     ...stages,
     ...taskStatuses
@@ -223,16 +271,48 @@ export default function TasksPage({ workspaceId }: { workspaceId: string }) {
       if (stage.status === 'done') await setTaskCompleted(task.id, workspaceId, true)
     })
 
+  const currentConfig = (): ViewConfig => ({ ...viewConfig, layout: view })
+  const activeView = savedViews.find(v => v.id === activeViewId) ?? null
+  const dirty = activeView ? !isSameConfig(currentConfig(), activeView.config) : false
+  const selectView = (id: string | null) => {
+    setActiveViewId(id)
+    loadedViewRef.current = id
+    const saved = id ? savedViews.find(v => v.id === id) : null
+    setViewConfig(saved ? saved.config : emptyViewConfig())
+    if (saved?.config.layout) setView(saved.config.layout)
+  }
+
+  // Dropping a card into a grouped column assigns that group's value.
+  const assignGroup = async (task: Task, field: FieldDef<Task>, targetKey: string, sourceKey: string) => {
+    if (targetKey === sourceKey) return
+    if (field.type === 'date') {
+      const value = dateForBucket(targetKey)
+      if (value !== undefined && field.set) await field.set(task, value)
+      return
+    }
+    if (field.type === 'multiSelect') {
+      if (targetKey && field.set) await field.set(task, targetKey)
+      if (field.unset) {
+        if (sourceKey) await field.unset(task, sourceKey)
+        else if (!targetKey) for (const existing of (field.get(task) as string[]) ?? []) await field.unset(task, existing)
+      }
+      if (!targetKey && !sourceKey) return
+      return
+    }
+    if (field.set) await field.set(task, targetKey || null)
+  }
+
   const onDragStart = ({ active }: DragStartEvent) => setActiveDragId(String(active.id))
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     setActiveDragId(null)
-    if (!over) return
-    const taskId = String(active.id)
+    if (!over || dragDisabled) return
+    const { taskId, groupKey: fromKey } = parseSortableId(String(active.id))
     const overId = String(over.id)
-    if (taskId === overId) return
+    if (String(active.id) === overId) return
     const activeTask = visible.find(t => t.id === taskId)
     if (!activeTask) return
-    if (view === 'board') {
+
+    if (view === 'board' && !boardGroupField) {
       let column: Column | undefined
       let index = 0
       if (overId.startsWith('column:')) {
@@ -240,27 +320,57 @@ export default function TasksPage({ workspaceId }: { workspaceId: string }) {
         if (!column) return
         index = columnTasks(column).filter(t => t.id !== taskId).length
       } else {
-        const overTask = visible.find(t => t.id === overId)
+        const overTaskId = parseSortableId(overId).taskId
+        const overTask = visible.find(t => t.id === overTaskId)
         column = overTask && stageFor(overTask)
         if (!column || !overTask) return
         const before = columnTasks(column)
         const items = before.filter(t => t.id !== taskId)
-        index = items.findIndex(t => t.id === overId)
+        index = items.findIndex(t => t.id === overTaskId)
         const activeBefore = before.findIndex(t => t.id === taskId)
-        const overBefore = before.findIndex(t => t.id === overId)
+        const overBefore = before.findIndex(t => t.id === overTaskId)
         if (activeBefore >= 0 && activeBefore < overBefore) index += 1
       }
       const target = column
       void action.run(() => dropTask(taskId, { columnTasks: columnTasks(target).filter(t => t.id !== taskId), index, stage: target, workspaceId }))
-    } else {
-      const items = visible.filter(t => t.id !== taskId)
-      let index = items.findIndex(t => t.id === overId)
-      if (index < 0) return
-      const activeBefore = visible.findIndex(t => t.id === taskId)
-      const overBefore = visible.findIndex(t => t.id === overId)
-      if (activeBefore < overBefore) index += 1
-      void action.run(() => dropTask(taskId, { columnTasks: items, index, stage: null, workspaceId }))
+      return
     }
+
+    if (groups && groupField) {
+      // Grouped list or grouped board: the target group comes from the drop id.
+      let targetKey: string
+      let index: number
+      if (overId.startsWith('group:')) {
+        targetKey = overId.slice('group:'.length)
+        index = (groups.find(g => g.key === targetKey)?.items ?? []).filter(t => t.id !== taskId).length
+      } else {
+        const parsed = parseSortableId(overId)
+        targetKey = parsed.groupKey
+        const group = groups.find(g => g.key === targetKey)
+        if (!group) return
+        const items = group.items.filter(t => t.id !== taskId)
+        index = items.findIndex(t => t.id === parsed.taskId)
+        const activeBefore = group.items.findIndex(t => t.id === taskId)
+        const overBefore = group.items.findIndex(t => t.id === parsed.taskId)
+        if (activeBefore >= 0 && activeBefore < overBefore) index += 1
+      }
+      const group = groups.find(g => g.key === targetKey)
+      if (!group) return
+      void action.run(async () => {
+        await assignGroup(activeTask, groupField, targetKey, fromKey)
+        await dropTask(taskId, { columnTasks: group.items.filter(t => t.id !== taskId), index, stage: null, workspaceId })
+      })
+      return
+    }
+
+    const items = visible.filter(t => t.id !== taskId)
+    const overTaskId = parseSortableId(overId).taskId
+    let index = items.findIndex(t => t.id === overTaskId)
+    if (index < 0) return
+    const activeBefore = visible.findIndex(t => t.id === taskId)
+    const overBefore = visible.findIndex(t => t.id === overTaskId)
+    if (activeBefore < overBefore) index += 1
+    void action.run(() => dropTask(taskId, { columnTasks: items, index, stage: null, workspaceId }))
   }
 
   const cardProps = (task: Task): CardProps => ({
@@ -270,12 +380,19 @@ export default function TasksPage({ workspaceId }: { workspaceId: string }) {
     columns,
     stage: stageFor(task),
     board: view === 'board',
+    dragDisabled,
     onToggleDone: done => void action.run(() => setTaskCompleted(task.id, workspaceId, done)),
     onOpen: () => selectTask(task.id),
     onStage: stage => void changeStage(task, stage),
     onRestore: () => void action.run(() => archiveTask(task.id, false)),
   })
-  const activeDragTask = activeDragId ? visible.find(t => t.id === activeDragId) : undefined
+  const activeDragTask = activeDragId ? visible.find(t => t.id === parseSortableId(activeDragId).taskId) : undefined
+  const groupHeader = (group: Group<Task>) => (
+    <div className="view-group-header">
+      <span className="view-group-swatch" style={group.color ? { background: group.color } : undefined} />
+      {group.label} <small>{group.items.length}</small>
+    </div>
+  )
 
   return (
     <div className="planner-page tasks-workspace">
@@ -349,6 +466,28 @@ export default function TasksPage({ workspaceId }: { workspaceId: string }) {
               </button>
             </div>
           </div>
+          <SavedViewsBar
+            views={savedViews}
+            activeId={activeViewId}
+            dirty={dirty}
+            onSelect={selectView}
+            onSave={name =>
+              void action.run(async () => {
+                const id = await saveView(workspaceId, TASK_VIEW_SCOPE, name, currentConfig())
+                loadedViewRef.current = id
+                setActiveViewId(id)
+              })
+            }
+            onUpdate={() => activeView && void action.run(() => updateView(activeView.id, { config: currentConfig() }))}
+            onRename={name => activeView && void action.run(() => updateView(activeView.id, { name }))}
+            onDelete={() =>
+              activeView &&
+              void action.run(async () => {
+                await deleteView(activeView.id)
+                setActiveViewId(null)
+              })
+            }
+          />
           {activeList && (
             <details className="list-settings">
               <summary>List settings</summary>
@@ -424,19 +563,7 @@ export default function TasksPage({ workspaceId }: { workspaceId: string }) {
               value={query}
               onChange={e => setQuery(e.target.value)}
             />
-            <select
-              className="select"
-              aria-label="Task status filter"
-              value={status}
-              onChange={e => setStatus(e.target.value)}
-            >
-              <option value="">Every status</option>
-              {taskStatuses.map(s => (
-                <option key={s.status} value={s.status}>
-                  {s.title}
-                </option>
-              ))}
-            </select>
+            <ViewControls fields={fields} config={viewConfig} onChange={setViewConfig} />
             {activeList && !showArchived && (
               <button
                 className="btn btn-ghost"
@@ -485,26 +612,54 @@ export default function TasksPage({ workspaceId }: { workspaceId: string }) {
           <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActiveDragId(null)}>
             {view === 'list' ? (
               <div className="planner-card task-rows">
-                <SortableContext items={visible.map(t => t.id)} strategy={verticalListSortingStrategy}>
-                  {visible.map(task => (
-                    <SortableTaskCard key={task.id} {...cardProps(task)} />
-                  ))}
-                </SortableContext>
+                {groups && groupField ? (
+                  groups
+                    .filter(g => g.items.length)
+                    .map(group => (
+                      <div className="view-group" key={group.key}>
+                        {groupHeader(group)}
+                        <SortableContext items={group.items.map(t => sortableId(group.key, t.id))} strategy={verticalListSortingStrategy}>
+                          {group.items.map(task => (
+                            <SortableTaskCard key={sortableId(group.key, task.id)} sortableId={sortableId(group.key, task.id)} {...cardProps(task)} />
+                          ))}
+                        </SortableContext>
+                      </div>
+                    ))
+                ) : (
+                  <SortableContext items={visible.map(t => t.id)} strategy={verticalListSortingStrategy}>
+                    {visible.map(task => (
+                      <SortableTaskCard key={task.id} sortableId={task.id} {...cardProps(task)} />
+                    ))}
+                  </SortableContext>
+                )}
                 {!visible.length && (
                   <p className="planner-empty">
                     {showArchived ? 'Nothing archived here.' : 'A clear list. Add a next step when you’re ready.'}
                   </p>
                 )}
               </div>
+            ) : boardGroupField && groups ? (
+              <div className="stage-board">
+                {groups.map(group => (
+                  <BoardColumn key={group.key} id={`group:${group.key}`} title={group.label} count={group.items.length} color={group.color}>
+                    <SortableContext items={group.items.map(t => sortableId(group.key, t.id))} strategy={verticalListSortingStrategy}>
+                      {group.items.map(task => (
+                        <SortableTaskCard key={sortableId(group.key, task.id)} sortableId={sortableId(group.key, task.id)} {...cardProps(task)} />
+                      ))}
+                    </SortableContext>
+                    {!group.items.length && <p className="stage-empty">Drop a card here</p>}
+                  </BoardColumn>
+                ))}
+              </div>
             ) : (
               <div className="stage-board">
                 {columns.map(column => {
                   const items = columnTasks(column)
                   return (
-                    <BoardColumn key={column.id} column={column} count={items.length}>
+                    <BoardColumn key={column.id} id={`column:${column.id}`} title={column.title} count={items.length} dotClass={`stage-${column.status}`}>
                       <SortableContext items={items.map(t => t.id)} strategy={verticalListSortingStrategy}>
                         {items.map(task => (
-                          <SortableTaskCard key={task.id} {...cardProps(task)} />
+                          <SortableTaskCard key={task.id} sortableId={task.id} {...cardProps(task)} />
                         ))}
                       </SortableContext>
                       {!items.length && <p className="stage-empty">Drop a card here</p>}
