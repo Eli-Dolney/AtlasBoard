@@ -8,6 +8,8 @@ import { useAtlasItemSelection } from '../../lib/itemSelection'
 import { inSelectedAreas, useAreaSelection } from '../../lib/areaSelection'
 import { openAtlasItem } from '../../lib/navigation'
 import { AreaSelect, PageHeading, QuickCapture } from './PlannerShared'
+import LinkBadge from '../../components/LinkBadge'
+import { safeUrl } from '../../lib/capture'
 
 export default function InboxPage({ workspaceId }: { workspaceId: string }) {
   const ideas = useLiveQuery(
@@ -23,7 +25,7 @@ export default function InboxPage({ workspaceId }: { workspaceId: string }) {
   const visible = ideas.filter(
     i =>
       inSelectedAreas(i.areaId, selectedAreas) &&
-      `${i.title} ${i.content} ${i.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase())
+      `${i.title} ${i.content} ${i.url ?? ''} ${i.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase())
   )
   const inboxTasks = tasks.filter(
     t =>
@@ -71,8 +73,9 @@ export default function InboxPage({ workspaceId }: { workspaceId: string }) {
                       : 'A POSSIBILITY'}
                 </span>
                 <h2>{i.title}</h2>
-                <p>{i.content || 'An idea worth coming back to.'}</p>
+                <p>{i.content || (i.url ? '' : 'An idea worth coming back to.')}</p>
                 <div>
+                  <LinkBadge url={i.url} />
                   {i.tags.map(t => (
                     <span className="tag" key={t}>
                       #{t}
@@ -91,6 +94,9 @@ export default function InboxPage({ workspaceId }: { workspaceId: string }) {
                 <span className="eyebrow">TO SORT WHEN YOU’RE READY</span>
                 <h2>{t.title}</h2>
                 <p>{t.description || 'Open to choose a list, add detail, or schedule time.'}</p>
+                <div>
+                  <LinkBadge url={t.url} />
+                </div>
               </button>
             ))}
       </div>
@@ -109,6 +115,7 @@ function IdeaEditor({ idea, close }: { idea: Idea; close: () => void }) {
   const saveAction = useAction()
   const save = (patch: Partial<Idea>) =>
     saveAction.run(() => db.ideas.update(idea.id, { ...patch, updatedAt: Date.now() }))
+  const [confirmDelete, setConfirmDelete] = useState(false)
   return (
     <section className="planner-card">
       <div className="section-title">
@@ -132,6 +139,22 @@ function IdeaEditor({ idea, close }: { idea: Idea; close: () => void }) {
         defaultValue={idea.content}
         onBlur={e => void save({ content: e.target.value })}
       />
+      <div className="planner-toolbar">
+        <input
+          className="input"
+          type="url"
+          aria-label="Idea link"
+          placeholder="Link to a chat, video or page (https://…)"
+          defaultValue={idea.url ?? ''}
+          onBlur={e => {
+            const value = e.target.value.trim()
+            const url = safeUrl(value)
+            if (value && !url) e.target.value = idea.url ?? ''
+            else void save({ url })
+          }}
+        />
+        <LinkBadge url={idea.url} open />
+      </div>
       <div className="planner-toolbar">
         <AreaSelect
           workspaceId={idea.workspaceId}
@@ -167,19 +190,33 @@ function IdeaEditor({ idea, close }: { idea: Idea; close: () => void }) {
         >
           {idea.linkedTaskId ? 'Open task ↗' : 'Make a task'}
         </button>
-        <button
-          className="btn btn-ghost"
-          onClick={() => {
-            if (confirm('Delete this idea? Any task or project created from it will be kept.'))
-              void action.run(async () => {
-                await deleteLinkedItem('idea', idea.id)
-                close()
-              })
-          }}
-        >
-          Delete idea
-        </button>
+        {confirmDelete ? (
+          <>
+            <button
+              className="btn btn-danger"
+              disabled={action.busy}
+              onClick={() =>
+                void action.run(async () => {
+                  await deleteLinkedItem('idea', idea.id)
+                  close()
+                })
+              }
+            >
+              Yes, delete
+            </button>
+            <button className="btn btn-ghost" onClick={() => setConfirmDelete(false)}>
+              Keep it
+            </button>
+          </>
+        ) : (
+          <button className="btn btn-ghost" onClick={() => setConfirmDelete(true)}>
+            Delete idea
+          </button>
+        )}
       </div>
+      {confirmDelete && (
+        <p className="muted">Any task or project created from this idea will be kept.</p>
+      )}
       {saveAction.feedback}
       {action.feedback}
     </section>

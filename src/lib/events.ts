@@ -31,3 +31,22 @@ export function onCreateTaskList(listener: () => void) {
   window.addEventListener('create-task-list', handler as EventListener)
   return () => window.removeEventListener('create-task-list', handler as EventListener)
 }
+
+// Quick add: any page can open the capture dialog, optionally prefilled.
+export type QuickAddDetail = {
+  type?: 'task' | 'idea' | 'note' | 'event'
+  areaId?: string
+  date?: string
+  projectId?: string
+  text?: string
+}
+
+export function emitOpenQuickAdd(detail: QuickAddDetail = {}) {
+  window.dispatchEvent(new CustomEvent<QuickAddDetail>('open-quick-add', { detail }))
+}
+
+export function onOpenQuickAdd(listener: (detail: QuickAddDetail) => void) {
+  const handler = (event: Event) => listener((event as CustomEvent<QuickAddDetail>).detail ?? {})
+  window.addEventListener('open-quick-add', handler)
+  return () => window.removeEventListener('open-quick-add', handler)
+}

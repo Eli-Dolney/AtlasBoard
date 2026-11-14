@@ -1,17 +1,20 @@
 import './styles.css'
 import './planner.css'
+import './components/quickAdd.css'
 import React, { lazy, Suspense, useEffect, useState } from 'react'
 import AreaFilter from './components/AreaFilter'
 import { db } from './lib/db'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AreaSelectionProvider } from './lib/areaSelection'
 import type { Command } from './components/CommandMenu'
-import { emitCreateTable, emitCreateTaskList } from './lib/events'
+import { emitCreateTable, emitCreateTaskList, onOpenQuickAdd, type QuickAddDetail } from './lib/events'
+import type { CaptureResult } from './lib/capture'
+import { getCaptureDate } from './lib/captureContext'
 import type { SearchResult } from './lib/search'
 import { openAtlasItem } from './lib/navigation'
 import { createMindMapForTemplate } from './lib/mindmapCreation'
 import { useSyncStatus } from './lib/sync/syncManager'
-import { ROUTES, hashFor, routeFromHash, type Route } from './lib/routes'
+import { ROUTES, hashFor, parseHash, type Route } from './lib/routes'
 import { ensureWorkspaceReady, getActiveWorkspaceId, setActiveWorkspaceId } from './lib/workspace'
 import { defaultAreaId } from './lib/lifeBootstrap'
 import { WorkspaceProvider } from './components/WorkspaceProvider'
@@ -43,6 +46,15 @@ const CommandMenu = lazy(() => import('./components/CommandMenu'))
 const SettingsModal = lazy(() => import('./components/SettingsModal').then(module => ({default:module.SettingsModal})))
 const PomodoroTimer = lazy(() => import('./components/PomodoroTimer').then(module => ({default:module.PomodoroTimer})))
 const RewardToast = lazy(() => import('./components/RewardToast'))
+const QuickAddDialog = lazy(() => import('./components/QuickAddDialog'))
+
+// What quick add starts as on each page; everywhere else it is a task.
+const QUICK_ADD_TYPES: Partial<Record<Route, NonNullable<QuickAddDetail['type']>>> = { inbox: 'idea', notes: 'note', calendar: 'event' }
+
+const isTyping = () => {
+  const el = document.activeElement as HTMLElement | null
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+}
 
 
 type InstallPromptEvent = Event & {
@@ -97,6 +109,8 @@ function App() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [pomodoroOpen, setPomodoroOpen] = useState(false)
+  const [quickAdd, setQuickAdd] = useState<QuickAddDetail | null>(null)
+  const [captured, setCaptured] = useState<CaptureResult | null>(null)
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null)
   const [rewardsReady,setRewardsReady]=useState(false)
   const [selectedAreas, setSelectedAreas] = useState<string[]>(() => loadAreaFilter(getActiveWorkspaceId()))
@@ -122,7 +136,9 @@ function App() {
     window.addEventListener('beforeinstallprompt', onInstallPrompt)
     return () => window.removeEventListener('beforeinstallprompt', onInstallPrompt)
   }, [])
-  const [route, setRoute] = useState<Route>(() => routeFromHash(window.location.hash))
+  // The whole hash is kept, not just the page, so moving between two items on the same page re-renders.
+  const [hash, setHash] = useState(() => window.location.hash)
+  const { route, params: routeParams } = parseHash(hash)
 
   const navigate = (to: Route) => {
     window.location.hash = `/${to}`
@@ -130,15 +146,33 @@ function App() {
   }
 
   useEffect(() => {
-    const onHash = () => setRoute(routeFromHash(window.location.hash))
+    const onHash = () => setHash(window.location.hash)
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  // Cmd+K opens global content search; Shift+Cmd+K opens app commands.
+  useEffect(() => onOpenQuickAdd(detail => setQuickAdd(detail)), [])
+  useEffect(() => {
+    if (!captured) return
+    const id = window.setTimeout(() => setCaptured(null), 6000)
+    return () => window.clearTimeout(id)
+  }, [captured])
+
+  // Cmd+K opens global content search; Shift+Cmd+K opens app commands;
+  // Cmd+J (or plain Q when not typing) opens quick add.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const isMod = e.metaKey || e.ctrlKey
+      if (isMod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j') {
+        e.preventDefault()
+        setQuickAdd(current => current ?? {})
+        return
+      }
+      if (!isMod && !e.altKey && e.key.toLowerCase() === 'q' && !isTyping() && !document.querySelector('.modal-overlay')) {
+        e.preventDefault()
+        setQuickAdd({})
+        return
+      }
       if (isMod && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         if (e.shiftKey) setCmdOpen(true)
@@ -186,7 +220,9 @@ function App() {
   }
 
   const commands: Command[] = [
-    { id: 'nav-inbox', label: 'Capture an idea', run: () => navigate('inbox') },
+    { id: 'quick', label: 'Quick add: task, idea, note or event', hint: '⌘J', run: () => setQuickAdd({}) },
+    { id: 'capture-idea', label: 'Capture an idea', run: () => setQuickAdd({ type: 'idea' }) },
+    { id: 'nav-inbox', label: 'Go to Inbox & Ideas', run: () => navigate('inbox') },
     { id: 'nav-projects', label: 'Go to Projects', run: () => navigate('projects') },
     { id: 'nav-journal', label: 'Open your Journal', run: () => navigate('journal') },
     { id: 'nav-review', label: 'Start the Weekly review', run: () => navigate('review') },
@@ -206,7 +242,6 @@ function App() {
     { id: 'nav-templates', label: 'Go to Templates', run: () => navigate('templates') },
     { id: 'nav-graph', label: 'Go to Connections', run: () => navigate('graph') },
     { id: 'start-pomodoro', label: 'Start Focus Timer', run: () => setPomodoroOpen(true) },
-    { id: 'quick', label: 'Open Quick Create', hint: 'Q', run: () => navigate('inbox') },
     { id: 'new-table', label: 'New Table', run: () => emitCreateTable() },
     { id: 'new-task-list', label: 'New Task List', run: () => emitCreateTaskList() },
     { id: 'settings', label: 'Open Settings / Data', hint: 'Cmd+,', run: () => setSettingsOpen(true) },
@@ -214,6 +249,16 @@ function App() {
   ]
 
   const pageTitle = ROUTES[route]
+
+  // Quick add opens knowing where you are: the page decides the starting
+  // type, and the category, day and project in view are filled in.
+  const quickAddInitial = (detail: QuickAddDetail): QuickAddDetail => ({
+    ...detail,
+    type: detail.type ?? QUICK_ADD_TYPES[route] ?? 'task',
+    areaId: detail.areaId ?? selectedAreas[0],
+    date: detail.date ?? (route === 'calendar' ? getCaptureDate() ?? undefined : undefined),
+    projectId: detail.projectId ?? (route === 'projects' ? routeParams[0] : undefined),
+  })
 
   const showHeader = route !== 'mind'
 
@@ -324,9 +369,10 @@ function App() {
             {areas.filter(a => !a.archived).map(a => <button key={a.id} className={`sidebar-item ${selectedAreas.includes(a.id) ? 'active' : ''}`} onClick={() => setSelectedAreas(selectedAreas.includes(a.id) ? selectedAreas.filter(id => id !== a.id) : [...selectedAreas, a.id])}><span className="category-dot" style={{background: a.color}}/><span>{a.name}</span></button>)}
             <button className="sidebar-item" onClick={() => navigate('categories')}>＋ Manage categories</button>
             <div className="sidebar-section-title">QUICK ACTIONS</div>
-            <button className="sidebar-item" onClick={() => navigate('inbox')}>
+            <button className="sidebar-item" onClick={() => setQuickAdd({})}>
               <span className="sidebar-item-icon">⚡</span>
-              <span>Quick Create</span>
+              <span>Quick add</span>
+              <span className="ml-auto text-xs opacity-50">⌘J</span>
             </button>
             <button className="sidebar-item" onClick={() => setSearchOpen(true)}>
               <span className="sidebar-item-icon">🔍</span>
@@ -399,15 +445,18 @@ function App() {
               </button>
               {(route === 'tasks' || route === 'tables') && (
                 <button
-                  className="btn btn-primary btn-sm"
+                  className="btn btn-secondary btn-sm"
                   onClick={() => {
                     if (route === 'tasks') emitCreateTaskList()
                     else if (route === 'tables') emitCreateTable()
                   }}
                 >
-                  + New
+                  {route === 'tasks' ? 'New list' : 'New table'}
                 </button>
               )}
+              <button className="btn btn-primary btn-sm" data-testid="header-quick-add" onClick={() => setQuickAdd({})} title="Quick add (⌘J)">
+                ＋ New
+              </button>
             </div>
           </header>
         )}
@@ -425,6 +474,15 @@ function App() {
         {settingsOpen&&<SettingsModal isOpen onClose={() => { setSettingsOpen(false); setSettingsTab('data') }} workspaceId={workspaceId} onSwitchWorkspace={switchWorkspace} initialTab={settingsTab} />}
         {pomodoroOpen&&<PomodoroTimer workspaceId={workspaceId} isOpen onClose={() => setPomodoroOpen(false)} />}
         {rewardsReady&&<RewardToast workspaceId={workspaceId}/>}
+        {quickAdd&&<QuickAddDialog workspaceId={workspaceId} initial={quickAddInitial(quickAdd)} onClose={() => setQuickAdd(null)} onSaved={setCaptured} />}
+      </Suspense>
+      {captured && (
+        <div className="capture-toast" role="status" data-testid="capture-toast">
+          <span>✓ Saved “{captured.title}” to {captured.where}</span>
+          <button onClick={() => { openAtlasItem(captured.type, captured.id); setCaptured(null) }}>Open ↗</button>
+        </div>
+      )}
+      <Suspense fallback={null}>
       </Suspense>
     </div></AreaSelectionProvider></WorkspaceProvider>
   )

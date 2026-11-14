@@ -1,0 +1,239 @@
+/* Quick add: the capture dialog opened from anywhere (⌘J). */
+.modal-overlay.quick-add-overlay,
+.modal-overlay.modal-palette {
+  align-items: flex-start;
+  padding: 12vh 16px 16px;
+  z-index: 120;
+}
+
+.quick-add {
+  max-width: 640px;
+  width: 100%;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: visible;
+}
+
+.quick-add-types {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--bg-secondary);
+}
+
+.quick-add-types [role='tab'] {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 7px 14px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.quick-add-types [role='tab'].active {
+  background: var(--bg-primary);
+  color: var(--brand-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.quick-add-close {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+}
+
+.quick-add-input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 1.15rem;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.quick-add-input:focus {
+  border-bottom-color: var(--brand-primary);
+}
+
+.quick-add-link {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.quick-add-link strong {
+  color: var(--text-primary);
+}
+
+.quick-add-link-url {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 160px;
+}
+
+.quick-add-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.quick-add-field {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  min-width: 0;
+}
+
+.quick-add-field .select,
+.quick-add-field .input {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  max-width: 100%;
+}
+
+.quick-add-date {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quick-add-chip {
+  border: 1px solid var(--border-light);
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.quick-add-chip.active {
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
+  background: var(--bg-active);
+}
+
+.quick-add-saved {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.quick-add-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.quick-add-hints {
+  font-size: 12px;
+}
+
+.quick-add kbd,
+.sidebar kbd {
+  font: inherit;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+}
+
+/* Confirmation after a capture closes the dialog. */
+.capture-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 130;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: var(--text-primary);
+  color: var(--bg-primary);
+  font-size: 13px;
+  box-shadow: var(--shadow-lg);
+}
+
+.capture-toast span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.capture-toast button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* A saved web link on an idea or task. */
+.link-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+a.link-badge:hover {
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
+}
+
+@media (max-width: 760px) {
+  .modal-overlay.quick-add-overlay,
+  .modal-overlay.modal-palette {
+    padding-top: 6vh;
+  }
+  .quick-add-hints {
+    display: none;
+  }
+  .quick-add-footer {
+    justify-content: flex-end;
+  }
+  .quick-add-types [role='tab'] {
+    flex: 1;
+    padding: 7px 6px;
+  }
+}

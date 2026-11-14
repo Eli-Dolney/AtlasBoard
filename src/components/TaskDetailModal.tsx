@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { db, type Task, type TaskList } from '../lib/db'
 import { defaultAreaId } from '../lib/lifeBootstrap'
+import { safeUrl } from '../lib/capture'
+import LinkBadge from './LinkBadge'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { setTaskCompleted } from '../lib/life'
 import { createTask, deleteLinkedItem, localDate, moveTask, setTaskStatus } from '../lib/planner'
@@ -91,6 +93,7 @@ export function TaskDetailModal({ taskId, isOpen, onClose }: TaskDetailModalProp
         scheduledStartAt: task.scheduledStartAt,
         scheduledEndAt: task.scheduledEndAt,
         recurrence: task.recurrence ?? 'none',
+        url: task.url,
       })
     }
   }, [task])
@@ -414,6 +417,28 @@ export function TaskDetailModal({ taskId, isOpen, onClose }: TaskDetailModalProp
               value={editedTask.description || ''}
               onChange={e => updateTask({ description: e.target.value })}
             />
+          </div>
+
+          {/* Link */}
+          <div className="mb-6">
+            <label className="text-caption block mb-2" htmlFor="task-link">Link</label>
+            <div className="flex items-center gap-2">
+              <input
+                id="task-link"
+                className="input"
+                type="url"
+                placeholder="A chat, video or page (https://…)"
+                value={editedTask.url || ''}
+                onChange={e => setEditedTask(prev => ({ ...prev, url: e.target.value }))}
+                onBlur={e => {
+                  const value = e.target.value.trim()
+                  const url = safeUrl(value)
+                  if (value && !url) setEditedTask(prev => ({ ...prev, url: task.url }))
+                  else void updateTask({ url })
+                }}
+              />
+              <LinkBadge url={task.url} open />
+            </div>
           </div>
 
           {/* Tags */}

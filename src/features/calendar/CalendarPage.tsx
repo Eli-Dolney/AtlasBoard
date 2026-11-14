@@ -1,10 +1,11 @@
 import { activeWorkspaceTasks } from '../../lib/tasks'
 import { taskCalendarEntries, type CalendarTask } from '../../lib/plannerCalendar'
-import { useState, useMemo } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../lib/db'
 import { defaultAreaId } from '../../lib/lifeBootstrap'
-import { createTask } from '../../lib/planner'
+import { createTask, localDate } from '../../lib/planner'
+import { setCaptureDate } from '../../lib/captureContext'
 import { inSelectedAreas } from '../../lib/areaSelection'
 import { expandCalendarEvents, findCalendarConflicts, moveTimestampToDate } from '../../lib/calendar'
 import TaskDetailModal from '../../components/TaskDetailModal'
@@ -22,6 +23,11 @@ type DragItem = { type:'task'|'event'; id:string; occurrenceStart?:number; taskK
 export default function CalendarPage({ workspaceId, selectedAreas = [] }: CalendarPageProps) {
   const [cursor, setCursor] = useState(new Date())
   const [view, setView] = useState<CalendarView>('month')
+  // Quick add defaults to the day on screen, but only when exactly one day is showing.
+  useEffect(() => {
+    setCaptureDate(view === 'day' ? localDate(cursor) : null)
+    return () => setCaptureDate(null)
+  }, [view, cursor])
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
   const [selectedEventId, setSelectedEventId] = useAtlasItemSelection('event')
   const [draftEventDate, setDraftEventDate] = useState<Date | null>(null)

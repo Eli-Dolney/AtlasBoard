@@ -3,7 +3,9 @@ import { activeWorkspaceTasks } from '../../lib/tasks'
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Area } from '../../lib/db'
-import { createTask, saveDailyPlan, shiftDate } from '../../lib/planner'
+import { saveDailyPlan, shiftDate } from '../../lib/planner'
+import { parseCapture, saveCapture } from '../../lib/capture'
+import { emitOpenQuickAdd } from '../../lib/events'
 import { setTaskCompleted } from '../../lib/life'
 import { openAtlasItem } from '../../lib/navigation'
 import { useAreaSelection, inSelectedAreas } from '../../lib/areaSelection'
@@ -65,32 +67,26 @@ export function AreaSelect({
 }
 export function QuickCapture({ workspaceId }: { workspaceId: string }) {
   const selected = useAreaSelection()
-  const [title, setTitle] = useState(''),
-    [kind, setKind] = useState('task'),
-    [areaId, setArea] = useState(selected[0] ?? ''),
-    [date, setDate] = useState('')
+  const areas = useLiveQuery(
+    () => db.areas.where('workspaceId').equals(workspaceId).sortBy('sort'),
+    [workspaceId],
+    []
+  )
+  const [text, setText] = useState(''),
+    [kind, setKind] = useState<'task' | 'idea'>('task')
   const action = useAction()
   const submit = () =>
     action.run(async () => {
-      if (!title.trim()) return
-      if (kind === 'task')
-        await createTask(workspaceId, title, {
-          areaId,
-          dueAt: date ? new Date(`${date}T00:00:00`).getTime() : undefined,
-        })
-      else
-        await db.ideas.add({
-          id: crypto.randomUUID(),
-          workspaceId,
-          title: title.trim(),
-          content: '',
-          tags: [],
-          areaId,
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-        })
-      setTitle('')
-      setDate('')
+      const parsed = parseCapture(text, areas, { dates: kind === 'task' })
+      if (!parsed.title) return
+      await saveCapture(workspaceId, {
+        type: kind,
+        title: parsed.title,
+        url: parsed.url,
+        date: parsed.date,
+        areaId: parsed.areaId ?? selected[0],
+      })
+      setText('')
     })
   return (
     <section className="planner-card capture-card">
@@ -109,7 +105,7 @@ export function QuickCapture({ workspaceId }: { workspaceId: string }) {
           className="select"
           aria-label="Capture type"
           value={kind}
-          onChange={e => setKind(e.target.value)}
+          onChange={e => setKind(e.target.value === 'idea' ? 'idea' : 'task')}
         >
           <option value="task">Task</option>
           <option value="idea">Idea</option>
@@ -118,31 +114,20 @@ export function QuickCapture({ workspaceId }: { workspaceId: string }) {
           className="input"
           aria-label="Quick capture"
           placeholder="Something to do, make, or remember…"
-          value={title}
-          onChange={e => setTitle(e.target.value)}
+          value={text}
+          onChange={e => setText(e.target.value)}
           required
         />
         <button className="btn btn-primary" disabled={action.busy}>
           Capture ＋
         </button>
       </form>
-      <details className="capture-options">
-        <summary>Category & optional deadline</summary>
-        <div className="planner-toolbar">
-          <AreaSelect workspaceId={workspaceId} value={areaId} onChange={setArea} />
-          {kind === 'task' && (
-            <label className="field-label">
-              Deadline
-              <input
-                className="input"
-                type="date"
-                value={date}
-                onChange={e => setDate(e.target.value)}
-              />
-            </label>
-          )}
-        </div>
-      </details>
+      <p className="capture-options">
+        Add <kbd>#category</kbd> or end with <kbd>tomorrow</kbd>, or paste a link.{' '}
+        <button type="button" className="text-button" onClick={() => emitOpenQuickAdd({ type: kind, text })}>
+          More options (⌘J)
+        </button>
+      </p>
       {action.feedback}
     </section>
   )
