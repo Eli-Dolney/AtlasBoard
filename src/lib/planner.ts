@@ -207,6 +207,7 @@ export async function convertIdea(id: string, kind: 'task' | 'project') {
         description: idea.content,
         areaId: idea.areaId,
         tags: idea.tags,
+        url: idea.url,
       })
       await db.ideas.update(id, { linkedTaskId: taskId, updatedAt: Date.now() })
       return taskId
@@ -218,7 +219,7 @@ export async function convertIdea(id: string, kind: 'task' | 'project') {
       id: projectId,
       workspaceId: idea.workspaceId,
       title: idea.title,
-      description: idea.content,
+      description: [idea.content, idea.url].filter(Boolean).join('\n\n'),
       areaId: idea.areaId,
       tags: idea.tags,
       status: 'idea',

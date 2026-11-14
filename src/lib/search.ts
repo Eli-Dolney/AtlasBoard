@@ -87,7 +87,7 @@ export class SearchService {
         type: 'task',
         workspaceId: listWorkspaces.get(task.listId),
         title: task.title,
-        content: `${task.title} ${task.description || ''}`,
+        content: `${task.title} ${task.description || ''} ${task.url || ''}`,
         listId: task.listId,
         itemId: task.id,
         score: 0,
@@ -145,7 +145,7 @@ export class SearchService {
     for (const goal of await db.goals.toArray()) documents.push({id:`goal-${goal.id}`,itemId:goal.id,workspaceId:goal.workspaceId,type:'goal',title:goal.title,content:goal.description || '',score:0,matches:[],areaId:goal.areaId,status:goal.status,timestamp:goal.targetDate || goal.updatedAt})
 
     for (const project of await db.projects.toArray()) documents.push({id:`project-${project.id}`,itemId:project.id,workspaceId:project.workspaceId,type:'project',title:project.title,content:project.description,score:0,matches:[],areaId:project.areaId,tags:project.tags,status:project.archived?'archived':project.status,timestamp:project.updatedAt})
-    for (const idea of await db.ideas.toArray()) documents.push({id:`idea-${idea.id}`,itemId:idea.id,workspaceId:idea.workspaceId,type:'idea',title:idea.title,content:idea.content,score:0,matches:[],areaId:idea.areaId,tags:idea.tags,timestamp:idea.updatedAt})
+    for (const idea of await db.ideas.toArray()) documents.push({id:`idea-${idea.id}`,itemId:idea.id,workspaceId:idea.workspaceId,type:'idea',title:idea.title,content:`${idea.content} ${idea.url||''}`,score:0,matches:[],areaId:idea.areaId,tags:idea.tags,timestamp:idea.updatedAt})
     for (const entry of await db.journalEntries.toArray()) documents.push({id:`journal-${entry.id}`,itemId:entry.id,workspaceId:entry.workspaceId,type:'journal',title:entry.title,content:entry.content.replace(/<[^>]+>/g,' '),score:0,matches:[],areaId:entry.areaId,tags:entry.tags,timestamp:entry.updatedAt})
 
     // Deduplicate documents by ID before adding to index

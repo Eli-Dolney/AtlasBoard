@@ -71,6 +71,8 @@ export type Task = {
   scheduledStartAt?: number | null
   scheduledEndAt?: number | null
   reminderMinutes?: number
+  // A web link saved with the task (a chat, a video, a reference).
+  url?: string
 }
 
 export type TableMeta = {
@@ -206,7 +208,7 @@ export type Doc = {
 }
 
 export type Project = { id: string; workspaceId: string; title: string; description: string; areaId?: string; tags: string[]; status: 'idea' | 'active' | 'paused' | 'completed'; archived?: boolean; createdAt: number; updatedAt: number }
-export type Idea = { id: string; workspaceId: string; title: string; content: string; areaId?: string; tags: string[]; linkedTaskId?: string; linkedProjectId?: string; createdAt: number; updatedAt: number }
+export type Idea = { id: string; workspaceId: string; title: string; content: string; areaId?: string; tags: string[]; linkedTaskId?: string; linkedProjectId?: string; url?: string; createdAt: number; updatedAt: number }
 export type Journal = { id: string; workspaceId: string; title: string; createdAt: number }
 export type JournalTemplate = { id: string; workspaceId: string; title: string; content: string; updatedAt: number }
 export type JournalEntry = { id: string; workspaceId: string; journalId: string; date: string; title: string; content: string; areaId?: string; tags: string[]; templateId?: string; linkedTaskIds: string[]; linkedIdeaIds: string[]; createdAt: number; updatedAt: number }
