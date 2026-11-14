@@ -30,3 +30,6 @@ export function itemIdFromHash(type: AtlasItemType, hash = typeof window !== 'un
   if (route !== ITEM_ROUTES[type] || !params[0] || RESERVED.has(params[0])) return null
   return params[0]
 }
+
+// A category's hub page: everything in that life area in one place.
+export const areaHash = (areaId: string) => hashFor('area', areaId)

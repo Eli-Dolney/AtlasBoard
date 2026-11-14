@@ -1,0 +1,155 @@
+/* Life-area hub: one category's tasks, dates, projects, ideas and notes. */
+.area-hub .hub-heading {
+  border-left: 4px solid var(--area-color, var(--brand-primary));
+  padding-left: 16px;
+}
+
+.hub-icon {
+  margin-right: 10px;
+}
+
+.hub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.hub-section {
+  min-width: 0;
+}
+
+.hub-wide {
+  grid-column: 1 / -1;
+}
+
+.hub-section .section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hub-count {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 7px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 650;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.hub-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.hub-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-light);
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  font-size: 13px;
+}
+
+button.hub-row {
+  cursor: pointer;
+}
+
+button.hub-row:hover strong,
+.hub-title:hover {
+  color: var(--brand-primary);
+}
+
+.hub-row:last-child {
+  border-bottom: 0;
+}
+
+.hub-row strong,
+.hub-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+  text-align: left;
+  color: var(--text-primary);
+}
+
+.hub-row time {
+  flex: 0 0 132px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.hub-row small {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.hub-row .link-badge {
+  flex-shrink: 0;
+}
+
+.hub-row.overdue time,
+.hub-due.overdue {
+  color: var(--color-error, #dc2626);
+  font-weight: 650;
+}
+
+.hub-due.today {
+  color: var(--brand-primary);
+  font-weight: 650;
+}
+
+.hub-status {
+  text-transform: capitalize;
+}
+
+.hub-empty {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.hub-more {
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .hub-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hub-row time {
+    flex-basis: 104px;
+  }
+}
+
+.hub-empty .text-button {
+  color: var(--brand-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

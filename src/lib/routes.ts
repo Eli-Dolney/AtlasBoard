@@ -9,6 +9,7 @@ export const ROUTES = {
   journal: 'Journal',
   review: 'Weekly review',
   categories: 'Categories',
+  area: 'Category',
   overview: 'Overview',
   mind: 'Boards',
   tables: 'Tables',
@@ -35,7 +36,8 @@ export function routeFromHash(hash: string): Route {
 
 // Hashes are "#/<route>[/<segment>...]": "#/docs/<docId>", "#/tasks/<taskId>",
 // "#/tasks/list/<listId>", "#/mind/<boardId>/node/<nodeId>",
-// "#/mind/<boardId>/template/<templateId>". Segments are URI-encoded.
+// "#/mind/<boardId>/template/<templateId>", "#/area/<areaId>" (a category's hub).
+// Segments are URI-encoded.
 export type ParsedHash = { route: Route; params: string[] }
 
 export function parseHash(hash: string): ParsedHash {

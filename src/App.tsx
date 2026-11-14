@@ -11,7 +11,7 @@ import { emitCreateTable, emitCreateTaskList, onOpenQuickAdd, type QuickAddDetai
 import type { CaptureResult } from './lib/capture'
 import { getCaptureDate } from './lib/captureContext'
 import type { SearchResult } from './lib/search'
-import { openAtlasItem } from './lib/navigation'
+import { areaHash, openAtlasItem } from './lib/navigation'
 import { createMindMapForTemplate } from './lib/mindmapCreation'
 import { useSyncStatus } from './lib/sync/syncManager'
 import { ROUTES, hashFor, parseHash, type Route } from './lib/routes'
@@ -46,6 +46,7 @@ const CommandMenu = lazy(() => import('./components/CommandMenu'))
 const SettingsModal = lazy(() => import('./components/SettingsModal').then(module => ({default:module.SettingsModal})))
 const PomodoroTimer = lazy(() => import('./components/PomodoroTimer').then(module => ({default:module.PomodoroTimer})))
 const RewardToast = lazy(() => import('./components/RewardToast'))
+const AreaHubPage = lazy(() => import('./features/areas/AreaHubPage'))
 const QuickAddDialog = lazy(() => import('./components/QuickAddDialog'))
 
 // What quick add starts as on each page; everywhere else it is a task.
@@ -248,14 +249,20 @@ function App() {
     { id: 'toggle-sidebar', label: 'Toggle Sidebar', hint: 'Cmd+B', run: () => setSidebarOpen(v => !v) },
   ]
 
-  const pageTitle = ROUTES[route]
+  const hubAreaId = route === 'area' ? routeParams[0] : undefined
+  const hubArea = areas.find(a => a.id === hubAreaId)
+  const pageTitle = hubArea?.name ?? ROUTES[route]
+  const openArea = (id: string) => {
+    window.location.hash = areaHash(id)
+    if (window.innerWidth <= 760) setSidebarOpen(false)
+  }
 
   // Quick add opens knowing where you are: the page decides the starting
   // type, and the category, day and project in view are filled in.
   const quickAddInitial = (detail: QuickAddDetail): QuickAddDetail => ({
     ...detail,
     type: detail.type ?? QUICK_ADD_TYPES[route] ?? 'task',
-    areaId: detail.areaId ?? selectedAreas[0],
+    areaId: detail.areaId ?? hubAreaId ?? selectedAreas[0],
     date: detail.date ?? (route === 'calendar' ? getCaptureDate() ?? undefined : undefined),
     projectId: detail.projectId ?? (route === 'projects' ? routeParams[0] : undefined),
   })
@@ -272,6 +279,7 @@ function App() {
     journal: ctx => <JournalPage workspaceId={ctx.workspaceId} />,
     review: ctx => <WeeklyReviewPage workspaceId={ctx.workspaceId} selectedAreas={ctx.selectedAreas} />,
     categories: ctx => <Categories workspaceId={ctx.workspaceId} />,
+    area: ctx => <AreaHubPage key={hubAreaId} workspaceId={ctx.workspaceId} areaId={hubAreaId} onNavigate={ctx.navigate} />,
     dashboard: ctx => <TodayPage workspaceId={ctx.workspaceId} selectedAreas={ctx.selectedAreas} onNavigate={r => ctx.navigate(r as Route)} />,
     overview: ctx => <OverviewPage workspaceId={ctx.workspaceId} onNavigate={r => ctx.navigate(r as Route)} />,
     mind: ctx => (
@@ -366,7 +374,13 @@ function App() {
 
           <div className="sidebar-section">
             <div className="sidebar-section-title">CATEGORIES</div>
-            {areas.filter(a => !a.archived).map(a => <button key={a.id} className={`sidebar-item ${selectedAreas.includes(a.id) ? 'active' : ''}`} onClick={() => setSelectedAreas(selectedAreas.includes(a.id) ? selectedAreas.filter(id => id !== a.id) : [...selectedAreas, a.id])}><span className="category-dot" style={{background: a.color}}/><span>{a.name}</span></button>)}
+            {areas.filter(a => !a.archived).map(a => (
+              <button key={a.id} className={`sidebar-item ${hubAreaId === a.id ? 'active' : ''}`} aria-current={hubAreaId === a.id ? 'page' : undefined} onClick={() => openArea(a.id)}>
+                <span className="category-dot" style={{ background: a.color }} />
+                <span>{a.name}</span>
+                {selectedAreas.includes(a.id) && <span className="sidebar-filter-mark" title="Included in the category filter">filter</span>}
+              </button>
+            ))}
             <button className="sidebar-item" onClick={() => navigate('categories')}>＋ Manage categories</button>
             <div className="sidebar-section-title">QUICK ACTIONS</div>
             <button className="sidebar-item" onClick={() => setQuickAdd({})}>
@@ -435,7 +449,7 @@ function App() {
                 <span className="local-save-dot" style={sync.lastError ? { background: 'var(--color-error)' } : sync.enabled ? { background: 'var(--color-info)' } : undefined} />{' '}
                 {sync.lastError ? 'Sync needs attention' : sync.busy ? 'Syncing…' : sync.enabled ? 'Synced across devices' : sync.needsPermission ? 'Reconnect sync folder' : 'Saved on this device'}
               </button>
-              <AreaFilter areas={areas} selected={selectedAreas} onChange={setSelectedAreas} />
+              {route !== 'area' && <AreaFilter areas={areas} selected={selectedAreas} onChange={setSelectedAreas} />}
               <button
                 className="btn btn-ghost btn-icon"
                 onClick={() => setSearchOpen(true)}

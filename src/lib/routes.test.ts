@@ -20,6 +20,8 @@ describe('routes', () => {
     expect(parseHash('#/tasks/list/l%201')).toEqual({ route: 'tasks', params: ['list', 'l 1'] })
     expect(parseHash('#/mind/b1/node/n2')).toEqual({ route: 'mind', params: ['b1', 'node', 'n2'] })
     expect(parseHash('#/nonsense/x')).toEqual({ route: 'dashboard', params: [] })
+    expect(parseHash('#/area/area-youtube')).toEqual({ route: 'area', params: ['area-youtube'] })
+    expect(routeFromHash('#/categories')).toBe('categories')
     expect(hashFor('tasks', 'list', 'l 1')).toBe('#/tasks/list/l%201')
     expect(hashFor('docs', undefined)).toBe('#/docs')
     window.location.hash = '#/docs'

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { itemHash, itemIdFromHash, openAtlasItem } from './navigation'
+import { areaHash, itemHash, itemIdFromHash, openAtlasItem } from './navigation'
 
 afterEach(() => {
   window.location.hash = ''
@@ -13,6 +13,7 @@ describe('cross-feature item navigation', () => {
     expect(itemIdFromHash('doc')).toBeNull()
     expect(itemHash('task')).toBe('#/tasks')
     expect(itemHash('task', 't 1')).toBe('#/tasks/t%201')
+    expect(areaHash('ws 1-area-daughter')).toBe('#/area/ws%201-area-daughter')
   })
 
   it('does not mistake sub-paths for item ids', () => {

@@ -96,6 +96,14 @@ body {
   border-top: 1px solid var(--border-light);
 }
 
+.sidebar-filter-mark {
+  margin-left: auto;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
 .category-dot {
   height: 8px;
   width: 8px;
