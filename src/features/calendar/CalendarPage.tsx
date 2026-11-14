@@ -2,7 +2,9 @@ import { activeWorkspaceTasks } from '../../lib/tasks'
 import { taskCalendarEntries, type CalendarTask } from '../../lib/plannerCalendar'
 import { useState, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type Task } from '../../lib/db'
+import { db } from '../../lib/db'
+import { defaultAreaId } from '../../lib/lifeBootstrap'
+import { createTask } from '../../lib/planner'
 import { inSelectedAreas } from '../../lib/areaSelection'
 import { expandCalendarEvents, findCalendarConflicts, moveTimestampToDate } from '../../lib/calendar'
 import TaskDetailModal from '../../components/TaskDetailModal'
@@ -69,22 +71,8 @@ export default function CalendarPage({ workspaceId, selectedAreas = [] }: Calend
   }, [tasks])
 
   const addTaskAtDate = async (date: Date) => {
-    const list = await db.lists.where('workspaceId').equals(workspaceId).first()
-    const listId = list?.id ?? `l_${Date.now()}`
-    if (!list) {
-      await db.lists.put({ id: listId, workspaceId, title: 'General', sort: 0 })
-    }
-
-    const task: Task = {
-      id: `t_${Date.now()}`,
-      listId,
-      title: 'New Task',
-      dueAt: date.getTime(),
-      status: 'not-started',
-      sort: Date.now(),
-    }
-    await db.tasks.put(task)
-    setSelectedTaskId(task.id)
+    const id = await createTask(workspaceId, 'New Task', { dueAt: date.getTime(), areaId: selectedAreas[0] })
+    setSelectedTaskId(id)
   }
 
   const addEventAtDate = (date: Date) => setDraftEventDate(new Date(date))
@@ -435,7 +423,7 @@ export default function CalendarPage({ workspaceId, selectedAreas = [] }: Calend
         isOpen={selectedTaskId !== null}
         onClose={() => setSelectedTaskId(null)}
       />
-      <EventDetailModal eventId={selectedEventId} draftDate={draftEventDate} workspaceId={workspaceId} defaultAreaId={selectedAreas[0]||areas[0]?.id||'area-personal'} onClose={()=>{setSelectedEventId(null);setDraftEventDate(null)}} />
+      <EventDetailModal eventId={selectedEventId} draftDate={draftEventDate} workspaceId={workspaceId} defaultAreaId={selectedAreas[0]||areas[0]?.id||defaultAreaId(workspaceId)} onClose={()=>{setSelectedEventId(null);setDraftEventDate(null)}} />
     </div>
   )
 }

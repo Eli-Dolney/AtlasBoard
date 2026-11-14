@@ -6,12 +6,12 @@ import { DashboardCard } from './DashboardCard'
 import { PomodoroTimer } from '../../components/PomodoroTimer'
 import { useAreaPredicate } from '../../lib/areaSelection'
 
-interface DashboardPageProps {
+interface OverviewPageProps {
   workspaceId: string
   onNavigate: (route: string) => void
 }
 
-export default function DashboardPage({ workspaceId, onNavigate }: DashboardPageProps) {
+export default function OverviewPage({ workspaceId, onNavigate }: OverviewPageProps) {
   const isVisible=useAreaPredicate()
   const [showPomodoroTimer, setShowPomodoroTimer] = useState(false)
   

@@ -3,6 +3,7 @@ import { useState, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { downloadText, markdownDocument, safeFilename } from '../../lib/markdown'
 import { db, type Note } from '../../lib/db'
+import { defaultAreaId } from '../../lib/lifeBootstrap'
 import { RichTextEditor } from '../../components/RichTextEditor'
 import { useAreaSelection, useAreaPredicate } from '../../lib/areaSelection'
 import RelatedMindMaps from '../../components/RelatedMindMaps'
@@ -63,7 +64,7 @@ export default function NotesPage({ workspaceId }: NotesPageProps) {
       tags: [],
       createdAt: now,
       updatedAt: now,
-      areaId:selectedAreas[0]||'area-personal',
+      areaId:selectedAreas[0]||defaultAreaId(workspaceId),
     }
     await db.notes.put(note)
     setSelectedNoteId(id)

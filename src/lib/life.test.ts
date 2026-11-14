@@ -5,9 +5,9 @@ import { awardOnce, ensureLifeHub, levelForXp, setTaskCompleted } from './life'
 beforeEach(async () => { await db.delete(); await db.open() })
 
 describe('life hub', () => {
-  it('seeds the four default areas and player once', async () => {
+  it('seeds the six default areas and player once', async () => {
     await ensureLifeHub('default-ws'); await ensureLifeHub('default-ws')
-    expect(await db.areas.count()).toBe(4)
+    expect(await db.areas.count()).toBe(6)
     expect(await db.playerProfiles.count()).toBe(1)
     expect((await db.areas.get('area-personal'))?.icon).toBe('👤')
   })

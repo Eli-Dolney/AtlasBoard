@@ -1,5 +1,5 @@
 import { db, type Workspace } from './db'
-import { ensureLifeHub } from './lifeBootstrap'
+import { defaultAreaId, ensureLifeHub } from './lifeBootstrap'
 import { ensurePlanner } from './planner'
 import { seedStarterWorkspace } from './seed'
 
@@ -51,7 +51,7 @@ export async function createWorkspace(name: string, options: { starter?: boolean
   await ensureLifeHub(id)
   await ensurePlanner(id)
   if (options.starter) await seedStarterWorkspace(id, `${id}-board`)
-  else await db.boards.add({ id: `${id}-board`, workspaceId: id, areaId: `${id}-area-personal`, title: 'First map', data: '', updatedAt: Date.now() })
+  else await db.boards.add({ id: `${id}-board`, workspaceId: id, areaId: defaultAreaId(id), title: 'First map', data: '', updatedAt: Date.now() })
   return id
 }
 

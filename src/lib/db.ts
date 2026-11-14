@@ -6,6 +6,8 @@ export type Workspace = {
   color?: string
   icon?: string
   lastModified: number
+  // Which round of default categories this workspace has received (see lifeBootstrap).
+  areaSeed?: number
 }
 
 export type Area = { id: string; workspaceId: string; name: string; color: string; icon: string; sort: number; archived?: boolean }

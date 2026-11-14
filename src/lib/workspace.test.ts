@@ -20,7 +20,7 @@ describe('workspaces', () => {
   it('creates a workspace with its own areas, journals, and a first map', async () => {
     const id = await createWorkspace('Work')
     expect((await db.workspaces.get(id))?.name).toBe('Work')
-    expect(await db.areas.where('workspaceId').equals(id).count()).toBe(4)
+    expect(await db.areas.where('workspaceId').equals(id).count()).toBe(6)
     expect(await db.journals.where('workspaceId').equals(id).count()).toBe(3)
     expect(await db.boards.where('workspaceId').equals(id).count()).toBe(1)
     expect(await workspaceCounts(id)).toEqual({ boards: 1, tasks: 0, notes: 0, docs: 0 })

@@ -1,12 +1,12 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import type { Node, ReactFlowInstance } from '@reactflow/core'
 import type { NodeData } from './boardTypes'
+import { toggleTheme } from '../../lib/theme'
 
 type Props = {
   showUI: boolean
   rfInstance: MutableRefObject<ReactFlowInstance | null>
   setShowMinimap: Dispatch<SetStateAction<boolean>>
-  setDark: Dispatch<SetStateAction<boolean>>
   setShowUI: Dispatch<SetStateAction<boolean>>
   snapToGrid: boolean
   setSnapToGrid: Dispatch<SetStateAction<boolean>>
@@ -16,7 +16,7 @@ type Props = {
 }
 
 // Vertical toolbar on the left of the canvas: zoom, view toggles, alignment.
-export default function BoardLeftbar({ showUI, rfInstance, setShowMinimap, setDark, setShowUI, snapToGrid, setSnapToGrid, setShowPalette, nodes, setNodes }: Props) {
+export default function BoardLeftbar({ showUI, rfInstance, setShowMinimap, setShowUI, snapToGrid, setSnapToGrid, setShowPalette, nodes, setNodes }: Props) {
   return (
       <div className={`leftbar ${showUI ? '' : 'hidden'}`}>
         <button
@@ -55,18 +55,7 @@ export default function BoardLeftbar({ showUI, rfInstance, setShowMinimap, setDa
         <button
           className="leftbar-btn"
           title="Dark Mode"
-          onClick={() => {
-            setDark(prev => {
-            const next = !prev
-            const root = document.documentElement
-            if (next) root.classList.add('dark')
-            else root.classList.remove('dark')
-              try {
-                localStorage.setItem('theme', next ? 'dark' : 'light')
-              } catch { /* localStorage may be unavailable */ }
-            return next
-          })
-          }}
+          onClick={toggleTheme}
         >
           🌓
         </button>

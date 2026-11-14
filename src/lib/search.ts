@@ -1,5 +1,6 @@
 import MiniSearch from 'minisearch'
 import { db } from './db'
+import { defaultAreaId } from './lifeBootstrap'
 
 export interface SearchResult {
   id: string
@@ -177,7 +178,7 @@ export class SearchService {
       })
       .filter(Boolean)
       .filter(result => !filters?.workspaceId || result!.workspaceId === filters.workspaceId)
-      .filter(result=>!filters?.areaIds?.length||filters.areaIds.includes(result!.areaId||'area-personal'))
+      .filter(result=>!filters?.areaIds?.length||filters.areaIds.includes(result!.areaId||defaultAreaId(result!.workspaceId||filters.workspaceId||'default-ws')))
       .filter(result=>!filters?.types?.length||filters.types.includes(result!.type))
       .filter(result=>!filters?.statuses?.length||filters.statuses.includes(result!.status||''))
       .filter(result=>filters?.dateFrom===undefined||((result!.timestamp??-Infinity)>=filters.dateFrom))

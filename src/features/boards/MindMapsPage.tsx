@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { hashFor, parseHash, replaceHash } from '../../lib/routes'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../lib/db'
+import { defaultAreaId } from '../../lib/lifeBootstrap'
 import { BoardCanvas } from './BoardCanvas'
 import './mindmap-page.css'
 
@@ -11,7 +12,7 @@ export default function MindMapsPage({ workspaceId, selectedAreas, onOpenTools }
   const boards = useLiveQuery(() => db.boards.where('workspaceId').equals(workspaceId).sortBy('updatedAt'), [workspaceId], [])
   const projects = useLiveQuery(() => db.projects.where('workspaceId').equals(workspaceId).toArray(), [workspaceId], [])
   const areas = useLiveQuery(() => db.areas.where('workspaceId').equals(workspaceId).sortBy('sort'), [workspaceId], [])
-  const visible = boards.filter(b => selectedAreas.length === 0 || selectedAreas.includes(b.areaId || 'area-personal')).reverse()
+  const visible = boards.filter(b => selectedAreas.length === 0 || selectedAreas.includes(b.areaId || defaultAreaId(workspaceId))).reverse()
   // The address names the board ("#/mind/<id>"), optionally a node to centre
   // ("/node/<id>") or a template to apply ("/template/<id>"). The last board
   // opened is remembered for plain "#/mind".
@@ -45,7 +46,7 @@ export default function MindMapsPage({ workspaceId, selectedAreas, onOpenTools }
   // not be handed to whatever board is currently mounted.
   const hashTargetsActive = !!hashBoardId && hashBoardId === activeBoardId
   const createBoard = async () => {
-    const id = `board-${crypto.randomUUID()}`, areaId=selectedAreas[0] || 'area-personal'
+    const id = `board-${crypto.randomUUID()}`, areaId=selectedAreas[0] || defaultAreaId(workspaceId)
     setPendingBoardId(id)
     await db.boards.add({id,workspaceId,areaId,title:'Untitled Map',data:'',updatedAt:Date.now()})
   }
@@ -55,5 +56,5 @@ export default function MindMapsPage({ workspaceId, selectedAreas, onOpenTools }
     const next = boards.find(b => b.id !== activeBoardId)?.id || 'default-board'
     chooseBoard(next)
   }
-  return <div className="mindmaps-page"><div className="board-switcher"><select aria-label="Choose board" data-testid="mindmap-switcher" value={activeBoardId} onChange={e=>chooseBoard(e.target.value)}>{visible.map(b=><option key={b.id} value={b.id}>{areas.find(a=>a.id===(b.areaId||'area-personal'))?.icon} {b.title}</option>)}</select><select aria-label="Board project" value={boards.find(b=>b.id===activeBoardId)?.projectId ?? ''} onChange={e=>void db.boards.update(activeBoardId,{projectId:e.target.value || undefined})}><option value="">Standalone board</option>{projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select>{boards.find(b=>b.id===activeBoardId)?.projectId && <button onClick={()=>openAtlasItem('project',boards.find(b=>b.id===activeBoardId)!.projectId!)}>Open project ↗</button>}<button data-testid="new-mindmap" onClick={createBoard}>＋ New map</button><button className="danger" onClick={deleteBoard} disabled={boards.length<=1}>Delete</button></div><div className="mindmaps-canvas"><BoardCanvas key={activeBoardId} boardId={activeBoardId} workspaceId={workspaceId} areaId={boards.find(b=>b.id===activeBoardId)?.areaId} onOpenTools={onOpenTools} focusNodeId={hashTargetsActive ? focusNodeId : undefined} templateId={hashTargetsActive ? templateId : undefined} onHashConsumed={onHashConsumed}/></div></div>
+  return <div className="mindmaps-page"><div className="board-switcher"><select aria-label="Choose board" data-testid="mindmap-switcher" value={activeBoardId} onChange={e=>chooseBoard(e.target.value)}>{visible.map(b=><option key={b.id} value={b.id}>{areas.find(a=>a.id===(b.areaId||defaultAreaId(workspaceId)))?.icon} {b.title}</option>)}</select><select aria-label="Board project" value={boards.find(b=>b.id===activeBoardId)?.projectId ?? ''} onChange={e=>void db.boards.update(activeBoardId,{projectId:e.target.value || undefined})}><option value="">Standalone board</option>{projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select>{boards.find(b=>b.id===activeBoardId)?.projectId && <button onClick={()=>openAtlasItem('project',boards.find(b=>b.id===activeBoardId)!.projectId!)}>Open project ↗</button>}<button data-testid="new-mindmap" onClick={createBoard}>＋ New map</button><button className="danger" onClick={deleteBoard} disabled={boards.length<=1}>Delete</button></div><div className="mindmaps-canvas"><BoardCanvas key={activeBoardId} boardId={activeBoardId} workspaceId={workspaceId} areaId={boards.find(b=>b.id===activeBoardId)?.areaId} onOpenTools={onOpenTools} focusNodeId={hashTargetsActive ? focusNodeId : undefined} templateId={hashTargetsActive ? templateId : undefined} onHashConsumed={onHashConsumed}/></div></div>
 }

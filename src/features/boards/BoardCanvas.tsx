@@ -36,6 +36,7 @@ import { openAtlasItem } from '../../lib/navigation'
 import OutlinePanel from './OutlinePanel'
 import { graphToOutline, outlineToGraph, parseOutlineFile } from '../../lib/outline'
 import { hashFor } from '../../lib/routes'
+import { defaultAreaId } from '../../lib/lifeBootstrap'
 import { hierarchicalLayout, radialLayout } from './boardLayouts'
 import type { BoardCanvasProps, CanvasNode, NodeData } from './boardTypes'
 import { useBoardDocument } from './useBoardDocument'
@@ -56,7 +57,8 @@ const nodeTypes = {
 
 const edgeTypes = { labeled: LabeledEdge }
 
-export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, areaId = 'area-personal', onOpenTools, focusNodeId, templateId, onHashConsumed }) => {
+export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, areaId: areaIdProp, onOpenTools, focusNodeId, templateId, onHashConsumed }) => {
+  const areaId = areaIdProp ?? defaultAreaId(workspaceId)
   // Keep React Flow's configuration references stable across state updates and
   // Vite hot reloads; changing either reference makes the canvas rebuild nodes.
   const flowNodeTypes = useMemo(() => nodeTypes, [])
@@ -277,13 +279,6 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
         (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)
       if (isTyping && !showSearch) return
 
-      // Global search shortcut (Ctrl/Cmd + K)
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault()
-        setShowSearch(true)
-        return
-      }
-
       if (showSearch) return // Let search dialog handle its own keys
 
       const isMod = e.metaKey || e.ctrlKey
@@ -342,13 +337,6 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
   const [showMinimap, setShowMinimap] = useState(true)
   const [showUI, setShowUI] = useState(true)
   const [snapToGrid, setSnapToGrid] = useState(true)
-  const [dark, setDark] = useState(() => {
-    try {
-      return localStorage.getItem('theme') === 'dark'
-    } catch {
-      return false
-    }
-  })
   const [search, setSearch] = useState('')
   const [showPalette, setShowPalette] = useState(false)
   const [openMenu, setOpenMenu] = useState<MenuId | null>(null)
@@ -357,15 +345,6 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
 	const [templates, setTemplates] = useState<BoardTemplate[]>([])
 
 	useEffect(() => onOpenQuickPalette(() => setShowPalette(true)), [])
-
-  useEffect(() => {
-    const root = document.documentElement
-    if (dark) root.classList.add('dark')
-    else root.classList.remove('dark')
-    try {
-      localStorage.setItem('theme', dark ? 'dark' : 'light')
-    } catch { /* localStorage may be unavailable */ }
-  }, [dark])
 
 	const refreshTemplates = useCallback(async () => {
 		const all = await db.templates.toArray()
@@ -1210,14 +1189,6 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
     [arrangeLatest, edgesRef, nodesRef, setEdges, setNodes]
   )
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenMenu(null)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
   return (
     <div className="relative" style={{ width: '100%', height: '100%' }}>
       <BoardMenus
@@ -1239,7 +1210,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
       
 
 
-      <BoardLeftbar {...{ showUI, rfInstance, setShowMinimap, setDark, setShowUI, snapToGrid, setSnapToGrid, setShowPalette, nodes, setNodes }} />
+      <BoardLeftbar {...{ showUI, rfInstance, setShowMinimap, setShowUI, snapToGrid, setSnapToGrid, setShowPalette, nodes, setNodes }} />
 
       {showOutline && showUI && (
         <OutlinePanel

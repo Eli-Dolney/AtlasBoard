@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Doc } from '../../lib/db'
+import { defaultAreaId } from '../../lib/lifeBootstrap'
 import { RichTextEditor } from '../../components/RichTextEditor'
 import { useAreaSelection, useAreaPredicate } from '../../lib/areaSelection'
 import RelatedMindMaps from '../../components/RelatedMindMaps'
@@ -67,7 +68,7 @@ export default function DocsPage({ workspaceId }: DocsPageProps) {
       icon: '📄',
       createdAt: Date.now(),
       updatedAt: Date.now(),
-      areaId:selectedAreas[0]||'area-personal'
+      areaId:selectedAreas[0]||defaultAreaId(workspaceId)
     }
     await db.docs.put(newDoc)
     setSelectedDocId(newDoc.id)

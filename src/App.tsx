@@ -13,6 +13,7 @@ import { createMindMapForTemplate } from './lib/mindmapCreation'
 import { useSyncStatus } from './lib/sync/syncManager'
 import { ROUTES, hashFor, routeFromHash, type Route } from './lib/routes'
 import { ensureWorkspaceReady, getActiveWorkspaceId, setActiveWorkspaceId } from './lib/workspace'
+import { defaultAreaId } from './lib/lifeBootstrap'
 import { WorkspaceProvider } from './components/WorkspaceProvider'
 import WorkspaceSwitcher from './components/WorkspaceSwitcher'
 
@@ -26,7 +27,7 @@ const MindMapsPage = lazy(() => import('./features/boards/MindMapsPage'))
 const TasksPage = lazy(() => import('./features/tasks/TasksPage'))
 const TablesView = lazy(() => import('./features/tables/TablesView'))
 const GraphPage = lazy(() => import('./features/graph/GraphPage'))
-const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
+const OverviewPage = lazy(() => import('./features/dashboard/OverviewPage'))
 const TodayPage = lazy(() => import('./features/dashboard/TodayPage'))
 const TemplatesPage = lazy(() => import('./features/templates/TemplatesPage'))
 const NotesPage = lazy(() => import('./features/notes/NotesPage'))
@@ -179,7 +180,7 @@ function App() {
 
   const handleTemplateSelect = async (templateId: string, templateName?:string) => {
     // Templates always start a fresh map, protecting the user's current web.
-    const boardId = await createMindMapForTemplate(workspaceId,selectedAreas[0]||'area-personal',templateName||'New Mind Map')
+    const boardId = await createMindMapForTemplate(workspaceId,selectedAreas[0]||defaultAreaId(workspaceId),templateName||'New Mind Map')
     // The new map opens with the template id in the address; the canvas applies it once loaded.
     window.location.hash = hashFor('mind', boardId, 'template', templateId)
   }
@@ -189,22 +190,22 @@ function App() {
     { id: 'nav-projects', label: 'Go to Projects', run: () => navigate('projects') },
     { id: 'nav-journal', label: 'Open your Journal', run: () => navigate('journal') },
     { id: 'nav-review', label: 'Start the Weekly review', run: () => navigate('review') },
-    { id: 'nav-dashboard', label: 'Go to Today', hint: 'G D', run: () => navigate('dashboard') },
+    { id: 'nav-dashboard', label: 'Go to Today', run: () => navigate('dashboard') },
     { id: 'nav-overview', label: 'Go to Overview', run: () => navigate('overview') },
-    { id: 'nav-mind', label: 'Go to Mind Map', hint: 'G M', run: () => navigate('mind') },
-    { id: 'nav-tables', label: 'Go to Tables', hint: 'G T', run: () => navigate('tables') },
-    { id: 'nav-tasks', label: 'Go to Tasks', hint: 'G P', run: () => navigate('tasks') },
-    { id: 'nav-calendar', label: 'Go to Calendar', hint: 'G C', run: () => navigate('calendar') },
-    { id: 'nav-notes', label: 'Go to Notes', hint: 'G N', run: () => navigate('notes') },
-    { id: 'nav-focus', label: 'Go to Focus Timer', hint: 'G F', run: () => navigate('focus') },
-    { id: 'nav-habits', label: 'Go to Habits', hint: 'G H', run: () => navigate('habits') },
+    { id: 'nav-mind', label: 'Go to Boards', run: () => navigate('mind') },
+    { id: 'nav-tables', label: 'Go to Tables', run: () => navigate('tables') },
+    { id: 'nav-tasks', label: 'Go to Tasks', run: () => navigate('tasks') },
+    { id: 'nav-calendar', label: 'Go to Calendar', run: () => navigate('calendar') },
+    { id: 'nav-notes', label: 'Go to Notes', run: () => navigate('notes') },
+    { id: 'nav-focus', label: 'Go to Focus Timer', run: () => navigate('focus') },
+    { id: 'nav-habits', label: 'Go to Habits', run: () => navigate('habits') },
     { id: 'nav-goals', label: 'Go to Goals', run: () => navigate('goals') },
     { id: 'nav-gantt', label: 'Go to Timeline/Gantt', run: () => navigate('gantt') },
     { id: 'nav-gallery', label: 'Go to Gallery', run: () => navigate('gallery') },
     { id: 'nav-docs', label: 'Go to Docs', run: () => navigate('docs') },
     { id: 'nav-templates', label: 'Go to Templates', run: () => navigate('templates') },
-    { id: 'nav-graph', label: 'Go to Graph View', hint: 'G G', run: () => navigate('graph') },
-    { id: 'start-pomodoro', label: 'Start Focus Timer', hint: 'F', run: () => setPomodoroOpen(true) },
+    { id: 'nav-graph', label: 'Go to Connections', run: () => navigate('graph') },
+    { id: 'start-pomodoro', label: 'Start Focus Timer', run: () => setPomodoroOpen(true) },
     { id: 'quick', label: 'Open Quick Create', hint: 'Q', run: () => navigate('inbox') },
     { id: 'new-table', label: 'New Table', run: () => emitCreateTable() },
     { id: 'new-task-list', label: 'New Task List', run: () => emitCreateTaskList() },
@@ -227,7 +228,7 @@ function App() {
     review: ctx => <WeeklyReviewPage workspaceId={ctx.workspaceId} selectedAreas={ctx.selectedAreas} />,
     categories: ctx => <Categories workspaceId={ctx.workspaceId} />,
     dashboard: ctx => <TodayPage workspaceId={ctx.workspaceId} selectedAreas={ctx.selectedAreas} onNavigate={r => ctx.navigate(r as Route)} />,
-    overview: ctx => <DashboardPage workspaceId={ctx.workspaceId} onNavigate={r => ctx.navigate(r as Route)} />,
+    overview: ctx => <OverviewPage workspaceId={ctx.workspaceId} onNavigate={r => ctx.navigate(r as Route)} />,
     mind: ctx => (
       <div style={{ height: '100%', position: 'relative' }}>
         <MindMapsPage

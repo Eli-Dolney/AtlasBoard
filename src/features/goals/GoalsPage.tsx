@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Goal, type Milestone } from '../../lib/db'
+import { defaultAreaId } from '../../lib/lifeBootstrap'
 import { awardOnce } from '../../lib/life'
 import { useAreaSelection, useAreaPredicate } from '../../lib/areaSelection'
 import RelatedMindMaps from '../../components/RelatedMindMaps'
@@ -63,7 +64,7 @@ export default function GoalsPage({ workspaceId }: GoalsPageProps) {
         status: 'active',
         color: goalData.color,
         createdAt: Date.now(),
-        areaId:selectedAreas[0]||'area-personal',
+        areaId:selectedAreas[0]||defaultAreaId(workspaceId),
         updatedAt: Date.now()
       }
       await db.goals.put(newGoal)

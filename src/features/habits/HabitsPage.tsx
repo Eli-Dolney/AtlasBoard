@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Habit, type HabitLog } from '../../lib/db'
+import { defaultAreaId } from '../../lib/lifeBootstrap'
 import { awardOnce } from '../../lib/life'
 import { useAreaSelection, useAreaPredicate } from '../../lib/areaSelection'
 
@@ -148,7 +149,7 @@ export default function HabitsPage({ workspaceId }: HabitsPageProps) {
         color: habit.color || HABIT_COLORS[0],
         icon: habit.icon,
         createdAt: Date.now(),
-        areaId:selectedAreas[0]||'area-personal'
+        areaId:selectedAreas[0]||defaultAreaId(workspaceId)
       }
       await db.habits.put(newHabit)
     }

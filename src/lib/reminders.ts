@@ -12,13 +12,9 @@ function shouldNotify(task: Task): boolean {
 
 async function notify(task: Task) {
   try {
-    if (Notification.permission === 'granted') {
-      new Notification('Task due', { body: task.title })
-    } else {
-      console.log('Task due:', task.title)
-    }
+    if (Notification.permission === 'granted') new Notification('Task due', { body: task.title })
   } catch {
-    alert(`Task due: ${task.title}`)
+    /* Notifications are unavailable here; the task still shows as due in Today. */
   }
 }
 

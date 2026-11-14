@@ -27,3 +27,10 @@ export function applyTheme(preference: ThemePreference) {
 export function initTheme() {
   applyTheme(getStoredTheme())
 }
+
+export const isDarkActive = () => document.documentElement.classList.contains('dark')
+
+// Flips between light and dark from whatever is showing now (including "system").
+export function toggleTheme() {
+  applyTheme(isDarkActive() ? 'light' : 'dark')
+}

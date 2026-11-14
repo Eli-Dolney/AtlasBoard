@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { db, type Task, type TaskList } from '../lib/db'
+import { defaultAreaId } from '../lib/lifeBootstrap'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { setTaskCompleted } from '../lib/life'
 import { createTask, deleteLinkedItem, localDate, moveTask, setTaskStatus } from '../lib/planner'
@@ -157,7 +158,7 @@ export function TaskDetailModal({ taskId, isOpen, onClose }: TaskDetailModalProp
         <div className="modal-body">
           {/* Status & Priority Row */}
           <div className="grid grid-cols-2 gap-4 mb-6">
-            <div><label className="text-caption block mb-2">Life Area</label><select className="select w-full" value={editedTask.areaId || 'area-personal'} onChange={e=>updateTask({areaId:e.target.value})}>{areas.map(a=><option key={a.id} value={a.id}>{a.icon} {a.name}</option>)}</select></div>
+            <div><label className="text-caption block mb-2">Life Area</label><select className="select w-full" value={editedTask.areaId || defaultAreaId(currentWorkspaceId ?? 'default-ws')} onChange={e=>updateTask({areaId:e.target.value})}>{areas.map(a=><option key={a.id} value={a.id}>{a.icon} {a.name}</option>)}</select></div>
             <div><label className="text-caption block mb-2">Scheduled Time</label><input className="input" type="datetime-local" value={editedTask.scheduledStartAt ? toLocalDateTime(editedTask.scheduledStartAt):''} onChange={e=>updateTask({scheduledStartAt:e.target.value?new Date(e.target.value).getTime():null})}/></div>
           </div>
           <div className="grid grid-cols-2 gap-4 mb-6">

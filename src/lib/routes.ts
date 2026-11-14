@@ -1,5 +1,7 @@
 // Every page, its hash prefix, and its breadcrumb title. Order matters only
 // where one prefix could start another; none do today.
+// Ids are part of saved links, so they stay even where the label moved on:
+// 'dashboard' is the Today page and 'overview' is the stats overview.
 export const ROUTES = {
   dashboard: 'Today',
   inbox: 'Inbox & Ideas',
@@ -8,10 +10,10 @@ export const ROUTES = {
   review: 'Weekly review',
   categories: 'Categories',
   overview: 'Overview',
-  mind: 'Mind Map',
+  mind: 'Boards',
   tables: 'Tables',
   tasks: 'Tasks',
-  graph: 'Graph View',
+  graph: 'Connections',
   templates: 'Templates',
   notes: 'Notes',
   calendar: 'Calendar',
