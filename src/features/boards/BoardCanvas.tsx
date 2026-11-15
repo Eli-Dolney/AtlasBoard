@@ -407,8 +407,8 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
         status: 'not-started',
       })
 		}
+		// The Tasks page opens next and shows the new list, so no extra notice is needed.
 		onOpenTools?.('kanban')
-		alert(`Created ${children.length} tasks in list "${listTitle}"`)
 	}, [areaId, boardId, getChildren, onOpenTools, selectedNode, workspaceId])
 
   useEffect(() => {

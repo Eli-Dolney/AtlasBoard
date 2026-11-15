@@ -26,6 +26,12 @@ describe('global search',()=>{
     await Promise.all([searchService.initialize(),searchService.initialize()])
     expect((await searchService.search('only')).map(r=>r.id)).toEqual(['board-b1'])
   })
+  it('coalesces concurrent reindex requests',async()=>{
+    await db.boards.add({id:'b1',workspaceId:'ws',title:'Only once',data:'{"nodes":[],"edges":[]}',updatedAt:1})
+    await searchService.reindex()
+    await Promise.all([searchService.reindex(),searchService.reindex()])
+    expect((await searchService.search('only')).map(r=>r.id)).toEqual(['board-b1'])
+  })
   it('indexes life planning records and filters by status, date, and tag',async()=>{
     const now=Date.now()
     await db.calendarEvents.add({id:'e1',workspaceId:'ws',areaId:'area-family',title:'Dance practice',description:'Bring recital shoes',startAt:now+86400000,endAt:now+90000000,allDay:false,recurrence:'none',createdAt:now,updatedAt:now})

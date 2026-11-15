@@ -63,30 +63,39 @@ export default function CommandMenu({
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-[110] flex items-start justify-center p-8">
-      <div className="absolute inset-0 bg-black/30" onClick={onClose} />
-      <div className="relative w-[640px] rounded-xl border border-neutral-200 bg-white p-3 shadow-2xl dark:border-neutral-800 dark:bg-neutral-900">
-        <input
-          ref={inputRef}
-          className="input mb-2 w-full"
-          placeholder="Type a command..."
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-        />
-        <div className="max-h-80 overflow-auto rounded-md border border-neutral-200 dark:border-neutral-800">
-          {filtered.length === 0 && <div className="p-3 text-sm text-neutral-500">No results</div>}
+    <div className="modal-overlay modal-palette" onClick={onClose}>
+      <div className="modal palette" role="dialog" aria-modal="true" aria-label="Commands" onClick={e => e.stopPropagation()}>
+        <div className="palette-head">
+          <div className="palette-search">
+            <span aria-hidden="true">⌘</span>
+            <input
+              ref={inputRef}
+              aria-label="Find a command"
+              placeholder="Type a command..."
+              value={query}
+              onChange={e => {
+                setQuery(e.target.value)
+                setIndex(0)
+              }}
+            />
+          </div>
+        </div>
+        <div className="palette-results">
+          {filtered.length === 0 && <div className="palette-empty">No results</div>}
           {filtered.map((c, i) => (
             <button
               key={c.id}
-              className={`flex w-full items-center justify-between px-3 py-2 text-left text-sm ${i === index ? 'bg-neutral-100 dark:bg-neutral-800' : ''}`}
+              className={`palette-row ${i === index ? 'active' : ''}`}
               onMouseEnter={() => setIndex(i)}
               onClick={() => {
                 onClose()
                 c.run()
               }}
             >
-              <span>{c.label}</span>
-              {c.hint && <span className="text-xs text-neutral-500">{c.hint}</span>}
+              <span className="palette-row-text">
+                <strong>{c.label}</strong>
+              </span>
+              {c.hint && <kbd>{c.hint}</kbd>}
             </button>
           ))}
         </div>

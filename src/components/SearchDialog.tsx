@@ -135,101 +135,58 @@ export function SearchDialog({ workspaceId = 'default-ws', isOpen, onClose, onSe
   }
 
   return (
-    <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black bg-opacity-50"
-      onClick={onClose}
-    >
-      <div
-        className="mx-4 flex max-h-[80vh] w-full max-w-2xl flex-col rounded-lg bg-white shadow-xl"
-        onClick={e => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="border-b border-gray-200 p-4">
-          <div className="flex items-center gap-3">
-            <span className="text-lg">🔍</span>
+    <div className="modal-overlay modal-palette" onClick={onClose}>
+      <div className="modal palette" role="dialog" aria-modal="true" aria-label="Search" onClick={e => e.stopPropagation()}>
+        <div className="palette-head">
+          <div className="palette-search">
+            <span aria-hidden="true">🔍</span>
             <input
               ref={inputRef}
               type="text"
+              aria-label="Search everything"
               placeholder="Search tasks, events, maps, notes, goals, and more..."
               value={query}
               onChange={e => setQuery(e.target.value)}
-              className="flex-1 border-0 bg-transparent text-lg outline-none"
             />
-            <button onClick={onClose} className="text-xl text-gray-400 hover:text-gray-600">
+            <button onClick={onClose} className="modal-close" aria-label="Close search">
               ✕
             </button>
           </div>
           <div className="search-filters"><select className="select" aria-label="Content type" value={typeFilter} onChange={e=>setTypeFilter(e.target.value as SearchResult['type']|'')}><option value="">All content</option><option value="project">Projects</option><option value="idea">Ideas</option><option value="journal">Journals</option><option value="task">Tasks</option><option value="event">Events</option><option value="habit">Habits</option><option value="goal">Goals</option><option value="board">Mind maps</option><option value="node">Map nodes</option><option value="note">Notes</option><option value="doc">Documents</option></select><select className="select" aria-label="Status" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">Any status</option><option value="active">Active</option><option value="scheduled">Scheduled</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="done">Done</option><option value="completed">Completed</option><option value="archived">Archived</option></select><select className="select" aria-label="Date" value={dateFilter} onChange={e=>setDateFilter(e.target.value as 'any'|'upcoming'|'past')}><option value="any">Any date</option><option value="upcoming">Upcoming</option><option value="past">Past</option></select><input className="input" aria-label="Tag" value={tagFilter} onChange={e=>setTagFilter(e.target.value)} placeholder="Tag" />{selectedAreas.length>0&&<span className="tag">Area filter active</span>}</div>
         </div>
 
-        {/* Results */}
-        <div className="flex-1 overflow-y-auto">
+        <div className="palette-results">
           {isLoading ? (
-            <div className="p-8 text-center text-gray-500">
-              <div className="mb-2 inline-block h-6 w-6 animate-spin rounded-full border-2 border-gray-300 border-t-blue-600"></div>
-              Searching...
-            </div>
+            <div className="palette-empty">Searching…</div>
           ) : results.length === 0 && query.trim() ? (
-            <div className="p-8 text-center text-gray-500">No results found for "{query}"</div>
+            <div className="palette-empty">No results found for "{query}"</div>
           ) : results.length === 0 ? (
-            <div className="p-8 text-center text-gray-500">
-              Start typing to search across all your content...
-            </div>
+            <div className="palette-empty">Start typing to search across all your content...</div>
           ) : (
-            <div className="divide-y divide-gray-100">
-              {results.map((result, index) => (
-                <div
-                  key={result.id}
-                  className={`cursor-pointer p-4 hover:bg-gray-50 ${
-                    index === selectedIndex ? 'border-l-4 border-blue-500 bg-blue-50' : ''
-                  }`}
-                  onClick={() => {
-                    onSelectResult(result)
-                    onClose()
-                  }}
-                >
-                  <div className="flex items-start gap-3">
-                    <span className="mt-1 text-lg">{getResultIcon(result.type)}</span>
-                    <div className="min-w-0 flex-1">
-                      <div className="mb-1 flex items-center gap-2">
-                        <span className="truncate font-medium text-gray-900">{result.title}</span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-xs ${
-                            result.type === 'board'
-                              ? 'bg-blue-100 text-blue-800'
-                              : result.type === 'task'
-                                ? 'bg-green-100 text-green-800'
-                                : result.type === 'list'
-                                  ? 'bg-purple-100 text-purple-800'
-                                  : 'bg-gray-100 text-gray-800'
-                          }`}
-                        >
-                          {getResultTypeLabel(result.type)}
-                        </span>
-                      </div>
-                      {result.content && result.content !== result.title && (
-                        <p className="line-clamp-2 text-sm text-gray-600">{result.content}</p>
-                      )}
-                      {result.matches.length > 0 && (
-                        <div className="mt-1 text-xs text-gray-500">
-                          Matches: {result.matches.join(', ')}
-                        </div>
-                      )}
-                    </div>
-                    <div className="text-xs text-gray-400">Score: {result.score.toFixed(1)}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
+            results.map((result, index) => (
+              <button
+                key={result.id}
+                className={`palette-row ${index === selectedIndex ? 'active' : ''}`}
+                onMouseEnter={() => setSelectedIndex(index)}
+                onClick={() => {
+                  onSelectResult(result)
+                  onClose()
+                }}
+              >
+                <span className="palette-row-icon" aria-hidden="true">{getResultIcon(result.type)}</span>
+                <span className="palette-row-text">
+                  <strong>{result.title}</strong>
+                  {result.content && result.content !== result.title && <small>{result.content}</small>}
+                </span>
+                <span className="tag">{getResultTypeLabel(result.type)}</span>
+              </button>
+            ))
           )}
         </div>
 
-        {/* Footer */}
-        <div className="border-t border-gray-200 bg-gray-50 p-3 text-xs text-gray-500">
-          <div className="flex items-center justify-between">
-            <span>{results.length > 0 && <>↑↓ Navigate • Enter to select • Esc to close</>}</span>
-            <span>{results.length} results</span>
-          </div>
+        <div className="palette-foot">
+          <span>{results.length > 0 && <>↑↓ Navigate • Enter to select • Esc to close</>}</span>
+          <span>{results.length} results</span>
         </div>
       </div>
     </div>

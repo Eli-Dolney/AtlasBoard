@@ -17,6 +17,9 @@
   height: 0;
 }
 .workspace-switcher {
+  /* The switcher sits above both apps, so it follows the brand tokens. */
+  --shared-accent: var(--brand-primary);
+  --shared-soft: var(--bg-active);
   display: flex;
   align-items: center;
   gap: 9px;

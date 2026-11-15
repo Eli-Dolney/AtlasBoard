@@ -563,10 +563,20 @@ Export, import, and manage your data.
 
 | Shortcut | Action |
 |----------|--------|
+| `Ctrl/Cmd + J` | Quick add a task, idea, note or event from any page |
+| `Q` | Quick add (when you are not typing in a field) |
 | `Ctrl/Cmd + K` | Open global search |
+| `Shift + Ctrl/Cmd + K` | Open the command menu |
 | `Ctrl/Cmd + ,` | Open settings |
-| `Ctrl/Cmd + B` | Create new board |
-| `Q` | Open quick creation palette |
+| `Ctrl/Cmd + B` | Show or hide the sidebar |
+
+In quick add, type `#category` to file the item (for example `#you` for YouTube),
+end a task or event with `today`, `tomorrow`, a weekday or `in 3 days` to date it,
+or paste a link to save it with the item. `Enter` saves; `Ctrl/Cmd + Enter` saves
+and keeps the box open for the next one.
+
+Click a category in the sidebar to open its hub: everything in that life area
+(upcoming dates, tasks, projects, ideas, notes) on one page.
 
 ### Mind Map Shortcuts
 

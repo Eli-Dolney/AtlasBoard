@@ -34,6 +34,7 @@ export class SearchService {
   private searchIndex: MiniSearch | null = null
   private documents: Map<string, SearchResult> = new Map()
   private initialization: Promise<void> | null = null
+  private reindexing: Promise<void> | null = null
 
   async initialize() {
     if (this.searchIndex) return
@@ -200,11 +201,23 @@ export class SearchService {
     this.searchIndex.remove({ id })
   }
 
+  // Rebuilds are coalesced: a second request while one is running (React
+  // Strict Mode mounts twice) joins it instead of filling the index twice.
   async reindex() {
+    if (this.initialization) return this.initialization
     if (!this.searchIndex) return this.initialize()
-    this.searchIndex.removeAll()
-    this.documents.clear()
-    await this.buildIndex()
+    if (this.reindexing) return this.reindexing
+    const index = this.searchIndex
+    this.reindexing = (async () => {
+      index.removeAll()
+      this.documents.clear()
+      await this.buildIndex()
+    })()
+    try {
+      await this.reindexing
+    } finally {
+      this.reindexing = null
+    }
   }
 }
 

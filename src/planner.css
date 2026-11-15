@@ -1,37 +1,4 @@
-/* Personal workspace. All colors follow the app's existing theme switch. */
-
-:root {
-  --brand-primary: #416d60;
-  --brand-primary-hover: #305749;
-  --brand-secondary: #879b7e;
-  --bg-secondary: #f7f8f5;
-  --bg-tertiary: #eff2ec;
-  --bg-hover: #edf1ea;
-  --bg-active: #e3eade;
-  --text-primary: #263b34;
-  --text-secondary: #65736c;
-  --text-tertiary: #77867e;
-  --border-light: #e3e8df;
-  --border-default: #d1dacd;
-  --sidebar-width: 238px;
-}
-
-.dark {
-  --brand-primary: #8dbdaa;
-  --brand-primary-hover: #aad2c0;
-  --brand-secondary: #718c7b;
-  --bg-primary: #17221e;
-  --bg-secondary: #111b17;
-  --bg-tertiary: #213029;
-  --bg-elevated: #1b2822;
-  --bg-hover: #26372e;
-  --bg-active: #304638;
-  --text-primary: #e1e9e3;
-  --text-secondary: #a8b8ac;
-  --text-tertiary: #92a698;
-  --border-light: #2b3c31;
-  --border-default: #3f5546;
-}
+/* Personal workspace. Colours come from the tokens in index.css. */
 
 body {
   background: var(--bg-secondary);
@@ -96,6 +63,47 @@ body {
   border-top: 1px solid var(--border-light);
 }
 
+.sidebar-quick {
+  display: grid;
+  gap: 6px;
+  padding: 4px 12px 12px;
+}
+
+.sidebar-quick .sidebar-item {
+  margin: 0;
+  width: 100%;
+}
+
+.sidebar-quick-add {
+  width: 100%;
+  justify-content: space-between;
+  padding: 9px 12px;
+}
+
+.sidebar-quick-add kbd {
+  background: transparent;
+  border-color: currentColor;
+  color: inherit;
+  opacity: 0.75;
+}
+
+.sidebar-section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sidebar-section-row button {
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-secondary);
+}
+
+.sidebar-section-row button:hover {
+  color: var(--brand-primary);
+}
+
 .sidebar-filter-mark {
   margin-left: auto;
   font-size: 10px;
@@ -121,20 +129,6 @@ body {
 
 .main-body {
   background: var(--bg-secondary);
-}
-
-.btn {
-  border-radius: 8px;
-  box-shadow: none;
-}
-
-.btn-primary {
-  color: #fff;
-  background: var(--brand-primary);
-}
-
-.dark .btn-primary {
-  color: #10231a;
 }
 
 button:focus-visible,
@@ -1148,6 +1142,11 @@ summary {
   width: 100%;
   text-align: left;
   letter-spacing: inherit;
+}
+
+.sidebar-section-title.sidebar-section-row button {
+  width: auto;
+  letter-spacing: 0;
 }
 
 .main-content {

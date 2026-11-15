@@ -356,7 +356,18 @@ function App() {
         </div>
 
         <nav className="sidebar-nav">
-          {navSections.map(section => (
+          <div className="sidebar-quick">
+            <button className="btn btn-primary sidebar-quick-add" data-testid="sidebar-quick-add" onClick={() => setQuickAdd({})}>
+              <span>＋ Quick add</span>
+              <kbd>⌘J</kbd>
+            </button>
+            <button className="sidebar-item" onClick={() => setSearchOpen(true)}>
+              <span className="sidebar-item-icon">🔍</span>
+              <span>Search</span>
+              <span className="ml-auto text-xs opacity-50">⌘K</span>
+            </button>
+          </div>
+          {navSections.filter(section => section.id !== 'library').map(section => (
             <div key={section.id} className="sidebar-section">
               <div className="sidebar-section-title">{section.id === 'library' ? <button aria-expanded={libraryOpen} onClick={() => setLibraryOpen(!libraryOpen)}>LIBRARY {libraryOpen ? '−' : '+'}</button> : section.title}</div>
               {(section.id !== 'library' || libraryOpen) && section.items.map(item => (
@@ -373,7 +384,10 @@ function App() {
           ))}
 
           <div className="sidebar-section">
-            <div className="sidebar-section-title">CATEGORIES</div>
+            <div className="sidebar-section-title sidebar-section-row">
+              <span>CATEGORIES</span>
+              <button onClick={() => navigate('categories')}>Manage</button>
+            </div>
             {areas.filter(a => !a.archived).map(a => (
               <button key={a.id} className={`sidebar-item ${hubAreaId === a.id ? 'active' : ''}`} aria-current={hubAreaId === a.id ? 'page' : undefined} onClick={() => openArea(a.id)}>
                 <span className="category-dot" style={{ background: a.color }} />
@@ -381,19 +395,23 @@ function App() {
                 {selectedAreas.includes(a.id) && <span className="sidebar-filter-mark" title="Included in the category filter">filter</span>}
               </button>
             ))}
-            <button className="sidebar-item" onClick={() => navigate('categories')}>＋ Manage categories</button>
-            <div className="sidebar-section-title">QUICK ACTIONS</div>
-            <button className="sidebar-item" onClick={() => setQuickAdd({})}>
-              <span className="sidebar-item-icon">⚡</span>
-              <span>Quick add</span>
-              <span className="ml-auto text-xs opacity-50">⌘J</span>
-            </button>
-            <button className="sidebar-item" onClick={() => setSearchOpen(true)}>
-              <span className="sidebar-item-icon">🔍</span>
-              <span>Search</span>
-              <span className="ml-auto text-xs opacity-50">⌘K</span>
-            </button>
           </div>
+          {navSections.filter(section => section.id === 'library').map(section => (
+            <div key={section.id} className="sidebar-section">
+              <div className="sidebar-section-title">{section.id === 'library' ? <button aria-expanded={libraryOpen} onClick={() => setLibraryOpen(!libraryOpen)}>LIBRARY {libraryOpen ? '−' : '+'}</button> : section.title}</div>
+              {(section.id !== 'library' || libraryOpen) && section.items.map(item => (
+                <button
+                  key={item.id}
+                  className={`sidebar-item ${route === item.id ? 'active' : ''}`}
+                  onClick={() => navigate(item.id as Route)}
+                >
+                  <span className="sidebar-item-icon">{item.icon}</span>
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+
         </nav>
 
         <div className="sidebar-footer">
