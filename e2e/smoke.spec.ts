@@ -112,6 +112,79 @@ test('a pasted video link becomes an idea in its category hub', async ({ page })
   await expect(page.getByTestId('area-hub').getByRole('link', { name: /YouTube video/ })).toHaveCount(0)
 })
 
+test('a video moves through the pipeline on the YouTube hub, and an idea becomes a video with its link', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto('/#/area/area-youtube')
+  const pipeline = page.getByTestId('video-pipeline')
+  const stage = (name: string) => pipeline.getByRole('group', { name: `${name} stage` })
+  for (const name of ['Idea', 'Script', 'Filming', 'Editing', 'Published']) await expect(stage(name)).toBeVisible()
+
+  // Quick add: the Video type lands in the first stage.
+  await pipeline.getByRole('button', { name: '＋ Video' }).click()
+  const dialog = page.getByTestId('quick-add')
+  await expect(dialog.getByRole('tab', { name: 'Video' })).toHaveAttribute('aria-selected', 'true')
+  await dialog.getByLabel('Quick add text').fill('Desk setup tour')
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('capture-toast')).toContainText('Saved “Desk setup tour” to Videos')
+  await expect(stage('Idea')).toContainText('Desk setup tour')
+  await pipeline.getByRole('button', { name: 'Move Desk setup tour to Script' }).click()
+  await expect(stage('Script')).toContainText('Desk setup tour')
+  await expect(stage('Idea')).not.toContainText('Desk setup tour')
+
+  // An idea with a link becomes a video and keeps the link.
+  await page.getByTestId('hub-add').click()
+  await dialog.getByRole('tab', { name: 'Idea' }).click()
+  await dialog.getByLabel('Quick add text').fill('React to this https://www.youtube.com/watch?v=xyz789')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Make a video from React to this' }).click()
+  await expect(stage('Idea')).toContainText('React to this')
+  await expect(stage('Idea').getByRole('link', { name: /YouTube video/ })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=xyz789')
+
+  await settle(page)
+  await page.reload()
+  await expect(page.getByTestId('video-pipeline').getByRole('group', { name: 'Script stage' })).toContainText('Desk setup tour')
+  expect(errors).toEqual([])
+})
+
+test('saved chats keep their summary and takeaway and filter by source on the AI Projects hub', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto('/#/area/area-ai-projects')
+  const chats = page.getByTestId('saved-chats')
+  await chats.getByRole('button', { name: '＋ Chat' }).click()
+  const dialog = page.getByTestId('quick-add')
+  const save = dialog.getByRole('button', { name: /Add chat/ })
+  // A chat needs a ChatGPT or Claude link.
+  await dialog.getByLabel('Quick add text').fill('Channel relaunch plan')
+  await expect(save).toBeDisabled()
+  await dialog.getByLabel('Quick add text').fill('Channel relaunch plan https://claude.ai/chat/abc-123')
+  await expect(page.getByTestId('quick-add-link')).toContainText('Claude chat')
+  await dialog.getByLabel('Chat summary').fill('Mapped out the first four videos')
+  await dialog.getByLabel('Chat takeaway').fill('Draft three title options')
+  await save.click()
+  await expect(page.getByTestId('capture-toast')).toContainText('to Saved chats')
+
+  await chats.getByRole('button', { name: '＋ Chat' }).click()
+  await dialog.getByLabel('Quick add text').fill('https://chatgpt.com/c/def-456')
+  await page.keyboard.press('Enter')
+
+  await expect(chats).toContainText('Mapped out the first four videos')
+  await expect(chats).toContainText('Draft three title options')
+  await expect(chats.getByRole('link', { name: /Claude chat/ })).toHaveAttribute('href', 'https://claude.ai/chat/abc-123')
+  await chats.getByRole('button', { name: /^ChatGPT · 1/ }).click()
+  await expect(chats.getByRole('link', { name: /ChatGPT chat/ })).toHaveCount(1)
+  await expect(chats).not.toContainText('Channel relaunch plan')
+  await chats.getByRole('button', { name: /^Claude · 1/ }).click()
+  await expect(chats).toContainText('Channel relaunch plan')
+  await expect(chats.getByRole('link', { name: /ChatGPT chat/ })).toHaveCount(0)
+
+  await settle(page)
+  await page.reload()
+  await expect(page.getByTestId('saved-chats')).toContainText('Draft three title options')
+  expect(errors).toEqual([])
+})
+
 test('search opens a single dialog on a board', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('atlas-welcome-shown', 'true'))
   await page.goto('/#/mind')

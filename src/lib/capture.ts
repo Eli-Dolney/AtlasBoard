@@ -1,19 +1,24 @@
 import { db, type Area } from './db'
-import { defaultAreaId } from './lifeBootstrap'
+import { defaultAreaId, presentDefaultAreaId } from './lifeBootstrap'
 import { createTask, localDate, shiftDate } from './planner'
+import { createVideo } from './videos'
 
 // Quick capture: one path for turning a typed line (and optional link) into
-// a task, idea, note or event. Parsing is pure; saveCapture writes.
+// a task, idea, note, event, video or saved chat. Parsing is pure; saveCapture writes.
 
-export type CaptureType = 'task' | 'idea' | 'note' | 'event'
+export type CaptureType = 'task' | 'idea' | 'note' | 'event' | 'video' | 'chat'
 export const CAPTURE_TYPES: { type: CaptureType; label: string }[] = [
   { type: 'task', label: 'Task' },
   { type: 'idea', label: 'Idea' },
   { type: 'note', label: 'Note' },
   { type: 'event', label: 'Event' },
+  { type: 'video', label: 'Video' },
+  { type: 'chat', label: 'Chat' },
 ]
-// Only tasks and events carry a date; only tasks and notes belong to a project.
-export const captureUsesDate = (type: CaptureType) => type === 'task' || type === 'event'
+// Tasks, events and videos (a publish date) carry a date; only tasks and notes belong to a project.
+export const captureUsesDate = (type: CaptureType) => type === 'task' || type === 'event' || type === 'video'
+// The default category a purpose-built type lands in when none is chosen.
+export const CAPTURE_AREA_SLUGS: Partial<Record<CaptureType, string>> = { video: 'area-youtube', chat: 'area-ai-projects' }
 export const captureUsesProject = (type: CaptureType) => type === 'task' || type === 'note'
 
 export type CaptureDraft = {
@@ -23,8 +28,12 @@ export type CaptureDraft = {
   date?: string // YYYY-MM-DD, local
   projectId?: string
   url?: string
+  // Saved chats only: what the chat was about, and what to do with it.
+  summary?: string
+  takeaway?: string
 }
-export type CaptureResult = { type: CaptureType; id: string; title: string; where: string }
+// `type` is the kind of item that was written: a video is a task, a saved chat is an idea.
+export type CaptureResult = { type: 'task' | 'idea' | 'note' | 'event'; id: string; title: string; where: string }
 
 const URL_PATTERN = /https?:\/\/[^\s<>"']+/i
 
@@ -59,6 +68,15 @@ export function describeLink(url: string): LinkInfo {
   if (is('chatgpt.com', 'chat.openai.com')) return { kind: 'chatgpt', label: 'ChatGPT chat', icon: '💬', host }
   if (is('claude.ai')) return { kind: 'claude', label: 'Claude chat', icon: '✳️', host }
   return { kind: 'link', label: host, icon: '🔗', host }
+}
+
+export type ChatSource = 'chatgpt' | 'claude'
+
+// Which assistant a link belongs to, or null when it is not a chat link.
+export function chatSource(url?: string | null): ChatSource | null {
+  if (!url) return null
+  const kind = describeLink(url).kind
+  return kind === 'chatgpt' || kind === 'claude' ? kind : null
 }
 
 // http(s) only, so a stored link can always be rendered as a real anchor.
@@ -144,7 +162,28 @@ export async function saveCapture(workspaceId: string, draft: CaptureDraft): Pro
   if (!title) throw new Error('Type something to capture.')
   const areaId = draft.areaId || undefined
   const now = Date.now()
-  return db.transaction('rw', [db.tasks, db.lists, db.projects, db.ideas, db.notes, db.calendarEvents], async () => {
+  return db.transaction('rw', [db.tasks, db.lists, db.taskStages, db.areas, db.projects, db.ideas, db.notes, db.calendarEvents], async (): Promise<CaptureResult> => {
+    if (draft.type === 'video') {
+      const id = await createVideo(workspaceId, title, { areaId, url, dueAt: draft.date ? dayStart(draft.date) : undefined })
+      return { type: 'task', id, title, where: 'Videos' }
+    }
+    if (draft.type === 'chat') {
+      if (!chatSource(url)) throw new Error('Paste a ChatGPT or Claude chat link.')
+      const id = crypto.randomUUID()
+      await db.ideas.add({
+        id,
+        workspaceId,
+        title,
+        content: draft.summary?.trim() ?? '',
+        takeaway: draft.takeaway?.trim() || undefined,
+        tags: [],
+        areaId: areaId ?? (await presentDefaultAreaId(workspaceId, 'area-ai-projects')),
+        url,
+        createdAt: now,
+        updatedAt: now,
+      })
+      return { type: 'idea', id, title, where: 'Saved chats' }
+    }
     if (draft.type === 'task') {
       const listId = draft.projectId ? await projectListId(workspaceId, draft.projectId) : undefined
       const id = await createTask(workspaceId, title, { areaId, listId, url, dueAt: draft.date ? dayStart(draft.date) : undefined })

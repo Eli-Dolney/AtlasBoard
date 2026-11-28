@@ -22,6 +22,12 @@ export const areaIdFor = (workspaceId: string, slug: string) =>
 // The area new items fall back to when no category is chosen.
 export const defaultAreaId = (workspaceId: string) => areaIdFor(workspaceId, 'area-personal')
 
+// A default category's id in this workspace, if it still exists and is in use.
+export async function presentDefaultAreaId(workspaceId: string, slug: string) {
+  const area = await db.areas.get(areaIdFor(workspaceId, slug))
+  return area && area.workspaceId === workspaceId && !area.archived ? area.id : undefined
+}
+
 const forWorkspace = (area: Area, workspaceId: string): Area => ({ ...area, id: areaIdFor(workspaceId, area.id), workspaceId })
 
 export async function ensureLifeHub(workspaceId: string) {

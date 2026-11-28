@@ -153,3 +153,111 @@ button.hub-row:hover strong,
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* Video pipeline: one column per stage. */
+.hub-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.video-stages {
+  display: grid;
+  grid-template-columns: repeat(var(--stage-count, 5), minmax(150px, 1fr));
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.video-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--bg-secondary);
+}
+
+.video-stage h3 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.video-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  background: var(--bg-primary);
+  font-size: 13px;
+}
+
+.video-card .hub-title {
+  white-space: normal;
+  font-weight: 550;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.video-card-meta,
+.video-card-moves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.video-card-meta:empty {
+  display: none;
+}
+
+.video-card-moves .quick-add-chip,
+.hub-row > .quick-add-chip {
+  padding: 3px 8px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.video-stage .hub-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+/* Saved chats */
+.hub-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.hub-chat {
+  align-items: flex-start;
+}
+
+.hub-chat-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.hub-chat-text p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.hub-chat-text .hub-takeaway {
+  color: var(--text-primary);
+  font-weight: 550;
+}

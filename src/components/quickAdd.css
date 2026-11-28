@@ -18,6 +18,7 @@
 
 .quick-add-types {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 3px;
   padding: 3px;
@@ -114,6 +115,21 @@
   letter-spacing: 0;
   font-weight: 400;
   max-width: 100%;
+}
+
+.quick-add-chat {
+  display: grid;
+  gap: 10px;
+}
+
+.quick-add-chat .input {
+  width: 100%;
+  resize: vertical;
+}
+
+.quick-add-need {
+  margin: 0;
+  font-size: 12px;
 }
 
 .quick-add-date {

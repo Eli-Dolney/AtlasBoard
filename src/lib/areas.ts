@@ -1,6 +1,8 @@
 import { db, type Area, type BoardRecord, type Doc, type Idea, type Note, type Project, type Task } from './db'
 import { expandCalendarEvents } from './calendar'
+import { isSavedChat } from './chats'
 import { activeWorkspaceTasks } from './tasks'
+import { videoPipeline, type VideoPipeline } from './videos'
 
 // Everything that belongs to one category, gathered for its hub page.
 
@@ -18,6 +20,10 @@ export type AreaHub = {
   tasks: Task[]
   projects: Project[]
   ideas: Idea[]
+  // Ideas whose link is a ChatGPT or Claude chat; kept out of `ideas`.
+  chats: Idea[]
+  // This category's videos with the pipeline's stages; kept out of `tasks`.
+  videos: VideoPipeline
   notes: Note[]
   boards: BoardRecord[]
   docs: Doc[]
@@ -37,7 +43,7 @@ export async function areaHubData(workspaceId: string, areaId: string, now = Dat
   const newestFirst = <T extends { updatedAt: number }>(items: T[]) => [...items].sort((a, b) => b.updatedAt - a.updatedAt)
   const today = startOfDay(now)
   const horizon = today + HUB_HORIZON_DAYS * DAY
-  const [area, allTasks, projects, ideas, notes, boards, docs, events] = await Promise.all([
+  const [area, allTasks, projects, ideas, notes, boards, docs, events, pipeline] = await Promise.all([
     db.areas.get(areaId),
     activeWorkspaceTasks(workspaceId),
     db.projects.where('workspaceId').equals(workspaceId).toArray(),
@@ -46,13 +52,16 @@ export async function areaHubData(workspaceId: string, areaId: string, now = Dat
     db.boards.where('workspaceId').equals(workspaceId).toArray(),
     db.docs.where('workspaceId').equals(workspaceId).toArray(),
     db.calendarEvents.where('workspaceId').equals(workspaceId).toArray(),
+    videoPipeline(workspaceId),
   ])
   const when = (task: Task) => task.scheduledStartAt || task.dueAt || null
-  const tasks = inArea(allTasks)
+  const openTasks = inArea(allTasks)
     .filter(t => t.status !== 'done')
     .sort((a, b) => (when(a) ?? Infinity) - (when(b) ?? Infinity) || a.sort - b.sort)
+  const tasks = openTasks.filter(t => t.listId !== pipeline.listId)
+  const areaIdeas = newestFirst(inArea(ideas))
   const upcoming: UpcomingItem[] = [
-    ...tasks
+    ...openTasks
       .filter(t => when(t) !== null && when(t)! < horizon)
       .map(t => ({ kind: 'task' as const, id: t.id, title: t.title, at: when(t)!, allDay: !t.scheduledStartAt, overdue: when(t)! < today })),
     ...expandCalendarEvents(inArea(events), today, horizon).map(e => ({
@@ -69,7 +78,9 @@ export async function areaHubData(workspaceId: string, areaId: string, now = Dat
     upcoming,
     tasks,
     projects: newestFirst(inArea(projects).filter(p => !p.archived)),
-    ideas: newestFirst(inArea(ideas)),
+    ideas: areaIdeas.filter(i => !isSavedChat(i)),
+    chats: areaIdeas.filter(isSavedChat),
+    videos: { ...pipeline, videos: inArea(pipeline.videos) },
     notes: newestFirst(inArea(notes)),
     boards: newestFirst(inArea(boards)),
     docs: newestFirst(inArea(docs)),

@@ -102,7 +102,7 @@ export async function buildMarkdownArchive(workspaceId: string) {
   for (const idea of await db.ideas.where('workspaceId').equals(workspaceId).toArray()) {
     zip.add(
       `ideas/${safeFilename(idea.title)}.md`,
-      markdownDocument({ title: idea.title, created: idea.createdAt, updated: idea.updatedAt, tags: idea.tags, area: area(idea.areaId) }, idea.content, imagesFrom(1)),
+      markdownDocument({ title: idea.title, created: idea.createdAt, updated: idea.updatedAt, tags: idea.tags, area: area(idea.areaId) }, [idea.content, idea.takeaway && `Takeaway: ${idea.takeaway}`, idea.url].filter(Boolean).join('\n\n'), imagesFrom(1)),
       new Date(idea.updatedAt)
     )
     count('ideas')

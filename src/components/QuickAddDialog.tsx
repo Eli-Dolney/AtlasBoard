@@ -3,9 +3,11 @@ import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../lib/db'
 import {
+  CAPTURE_AREA_SLUGS,
   CAPTURE_TYPES,
   captureUsesDate,
   captureUsesProject,
+  chatSource,
   describeLink,
   parseCapture,
   saveCapture,
@@ -13,6 +15,7 @@ import {
   type CaptureType,
 } from '../lib/capture'
 import type { QuickAddDetail } from '../lib/events'
+import { areaIdFor } from '../lib/lifeBootstrap'
 import { localDate, shiftDate } from '../lib/planner'
 import { openAtlasItem } from '../lib/navigation'
 import { useAction } from '../features/planner/plannerHooks'
@@ -23,9 +26,12 @@ const PLACEHOLDERS: Record<CaptureType, string> = {
   idea: 'An idea, or paste a chat or video link…',
   note: 'A note title, or paste a link…',
   event: 'Something happening…  try “Recital friday”',
+  video: 'A video to make…  try “Desk setup tour friday”',
+  chat: 'Paste a ChatGPT or Claude link, then name it…',
 }
+const DATE_LABELS: Partial<Record<CaptureType, [string, string]>> = { event: ['Day', 'Event day'], video: ['Publish by', 'Publish date'] }
 
-// The one capture box: opened from anywhere, saves a task, idea, note or event.
+// The one capture box: opened from anywhere, saves a task, idea, note, event, video or chat.
 export default function QuickAddDialog({
   workspaceId,
   initial,
@@ -48,6 +54,8 @@ export default function QuickAddDialog({
   const [areaId, setAreaId] = useState(initial.areaId ?? '')
   const [date, setDate] = useState(initial.date ?? '')
   const [projectId, setProjectId] = useState(initial.projectId ?? '')
+  const [summary, setSummary] = useState('')
+  const [takeaway, setTakeaway] = useState('')
   const [lastSaved, setLastSaved] = useState<CaptureResult | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   // What the typed shortcuts last set, so a picker changed by hand is not overwritten on the next keystroke.
@@ -57,6 +65,12 @@ export default function QuickAddDialog({
   const parsed = useMemo(() => parseCapture(text, areas, { dates: captureUsesDate(type) }), [text, areas, type])
   const link = parsed.url ? describeLink(parsed.url) : null
   const today = localDate()
+  // Videos and chats have a home category; it is used when none was picked.
+  const homeSlug = CAPTURE_AREA_SLUGS[type]
+  const homeArea = homeSlug ? areas.find(a => a.id === areaIdFor(workspaceId, homeSlug) && !a.archived) : undefined
+  const shownAreaId = areaId || homeArea?.id || ''
+  const needsChatLink = type === 'chat' && !chatSource(parsed.url)
+  const [dateLabel, dateAria] = DATE_LABELS[type] ?? ['Due', 'Due date']
 
   const applyShortcuts = (nextText: string, nextType: CaptureType) => {
     const next = parseCapture(nextText, areas, { dates: captureUsesDate(nextType) })
@@ -76,9 +90,11 @@ export default function QuickAddDialog({
         type,
         title: parsed.title,
         url: parsed.url,
-        areaId: areaId || undefined,
+        areaId: shownAreaId || undefined,
         date: captureUsesDate(type) ? date || undefined : undefined,
         projectId: captureUsesProject(type) ? projectId || undefined : undefined,
+        summary: type === 'chat' ? summary : undefined,
+        takeaway: type === 'chat' ? takeaway : undefined,
       })
       if (!keepOpen) {
         onSaved(result)
@@ -87,6 +103,8 @@ export default function QuickAddDialog({
       }
       setLastSaved(result)
       setText('')
+      setSummary('')
+      setTakeaway('')
       applied.current = {}
       inputRef.current?.focus()
     })
@@ -99,10 +117,10 @@ export default function QuickAddDialog({
     }
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault()
-      void submit(true)
+      if (parsed.title && !needsChatLink) void submit(true)
       return
     }
-    const digit = /^Digit([1-4])$/.exec(e.code)
+    const digit = /^Digit([1-6])$/.exec(e.code)
     if (e.altKey && digit) {
       e.preventDefault()
       changeType(CAPTURE_TYPES[Number(digit[1]) - 1].type)
@@ -122,7 +140,7 @@ export default function QuickAddDialog({
         onKeyDown={onKeyDown}
         onSubmit={e => {
           e.preventDefault()
-          void submit(false)
+          if (!needsChatLink) void submit(false)
         }}
       >
         <div className="quick-add-types" role="tablist" aria-label="What to add">
@@ -169,13 +187,13 @@ export default function QuickAddDialog({
         <div className="quick-add-fields">
           <label className="quick-add-field">
             <span>Category</span>
-            <AreaSelect workspaceId={workspaceId} value={areaId} onChange={setAreaId} />
+            <AreaSelect workspaceId={workspaceId} value={shownAreaId} onChange={setAreaId} />
           </label>
           {captureUsesDate(type) && (
             <label className="quick-add-field">
-              <span>{type === 'event' ? 'Day' : 'Due'}</span>
+              <span>{dateLabel}</span>
               <span className="quick-add-date">
-                <input className="input" type="date" aria-label={type === 'event' ? 'Event day' : 'Due date'} value={date} onChange={e => setDate(e.target.value)} />
+                <input className="input" type="date" aria-label={dateAria} value={date} onChange={e => setDate(e.target.value)} />
                 <button type="button" className={`quick-add-chip ${date === today ? 'active' : ''}`} onClick={() => setDate(date === today ? '' : today)}>
                   Today
                 </button>
@@ -200,6 +218,20 @@ export default function QuickAddDialog({
           )}
         </div>
 
+        {type === 'chat' && (
+          <div className="quick-add-chat">
+            <label className="quick-add-field">
+              <span>Summary</span>
+              <textarea className="input" rows={2} aria-label="Chat summary" placeholder="What was this chat about?" value={summary} onChange={e => setSummary(e.target.value)} />
+            </label>
+            <label className="quick-add-field">
+              <span>Takeaway or next action</span>
+              <input className="input" aria-label="Chat takeaway" placeholder="The one thing to remember or do next" value={takeaway} onChange={e => setTakeaway(e.target.value)} />
+            </label>
+            {needsChatLink && <p className="muted quick-add-need">Paste a chatgpt.com or claude.ai link to save a chat.</p>}
+          </div>
+        )}
+
         {action.feedback}
         {lastSaved && (
           <p className="quick-add-saved" role="status">
@@ -221,7 +253,7 @@ export default function QuickAddDialog({
           <span className="muted quick-add-hints">
             <kbd>#category</kbd> <kbd>tomorrow</kbd> <kbd>⌘↵</kbd> add another
           </span>
-          <button className="btn btn-primary" disabled={action.busy || !parsed.title}>
+          <button className="btn btn-primary" disabled={action.busy || !parsed.title || needsChatLink}>
             Add {typeLabel} ↵
           </button>
         </div>

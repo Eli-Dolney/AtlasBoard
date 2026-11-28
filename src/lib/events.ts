@@ -34,7 +34,7 @@ export function onCreateTaskList(listener: () => void) {
 
 // Quick add: any page can open the capture dialog, optionally prefilled.
 export type QuickAddDetail = {
-  type?: 'task' | 'idea' | 'note' | 'event'
+  type?: 'task' | 'idea' | 'note' | 'event' | 'video' | 'chat'
   areaId?: string
   date?: string
   projectId?: string

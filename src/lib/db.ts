@@ -208,7 +208,7 @@ export type Doc = {
 }
 
 export type Project = { id: string; workspaceId: string; title: string; description: string; areaId?: string; tags: string[]; status: 'idea' | 'active' | 'paused' | 'completed'; archived?: boolean; createdAt: number; updatedAt: number }
-export type Idea = { id: string; workspaceId: string; title: string; content: string; areaId?: string; tags: string[]; linkedTaskId?: string; linkedProjectId?: string; url?: string; createdAt: number; updatedAt: number }
+export type Idea = { id: string; workspaceId: string; title: string; content: string; areaId?: string; tags: string[]; linkedTaskId?: string; linkedProjectId?: string; url?: string; /* What to do with a saved chat: the takeaway or next action. */ takeaway?: string; createdAt: number; updatedAt: number }
 export type Journal = { id: string; workspaceId: string; title: string; createdAt: number }
 export type JournalTemplate = { id: string; workspaceId: string; title: string; content: string; updatedAt: number }
 export type JournalEntry = { id: string; workspaceId: string; journalId: string; date: string; title: string; content: string; areaId?: string; tags: string[]; templateId?: string; linkedTaskIds: string[]; linkedIdeaIds: string[]; createdAt: number; updatedAt: number }

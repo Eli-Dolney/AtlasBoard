@@ -9,7 +9,8 @@ import { inSelectedAreas, useAreaSelection } from '../../lib/areaSelection'
 import { openAtlasItem } from '../../lib/navigation'
 import { AreaSelect, PageHeading, QuickCapture } from './PlannerShared'
 import LinkBadge from '../../components/LinkBadge'
-import { safeUrl } from '../../lib/capture'
+import { chatSource, safeUrl } from '../../lib/capture'
+import { ideaToVideo } from '../../lib/videos'
 
 export default function InboxPage({ workspaceId }: { workspaceId: string }) {
   const ideas = useLiveQuery(
@@ -155,6 +156,15 @@ function IdeaEditor({ idea, close }: { idea: Idea; close: () => void }) {
         />
         <LinkBadge url={idea.url} open />
       </div>
+      {(chatSource(idea.url) || idea.takeaway) && (
+        <input
+          className="input"
+          aria-label="Takeaway or next action"
+          placeholder="Takeaway or next action from this chat"
+          defaultValue={idea.takeaway ?? ''}
+          onBlur={e => void save({ takeaway: e.target.value.trim() || undefined })}
+        />
+      )}
       <div className="planner-toolbar">
         <AreaSelect
           workspaceId={idea.workspaceId}
@@ -190,6 +200,15 @@ function IdeaEditor({ idea, close }: { idea: Idea; close: () => void }) {
         >
           {idea.linkedTaskId ? 'Open task ↗' : 'Make a task'}
         </button>
+        {!idea.linkedTaskId && (
+          <button
+            className="btn btn-secondary"
+            disabled={action.busy}
+            onClick={() => void action.run(async () => openAtlasItem('task', await ideaToVideo(idea.id)))}
+          >
+            Make a video
+          </button>
+        )}
         {confirmDelete ? (
           <>
             <button
