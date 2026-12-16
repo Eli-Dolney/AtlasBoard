@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atlas-v1.3'
+const CACHE_NAME = 'atlas-v1.4'
 const APP_SHELL = ['./', './manifest.webmanifest', './atlas-home-192.png', './atlas-home-512.png']
 
 self.addEventListener('install', event => {

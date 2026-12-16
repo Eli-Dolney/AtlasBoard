@@ -193,7 +193,7 @@ function SharedNode({ id, selected }: NodeProps) {
   return (
     <div
       className={`shared-node ${selected ? 'is-selected' : ''}`}
-      style={{ borderTopColor: typeof color === 'string' ? color : '#8b5cf6' }}
+      style={{ borderTopColor: typeof color === 'string' ? color : 'var(--shared-accent)' }}
     >
       <Handle type="target" position={Position.Top} />
       <div className="shared-node-grip">

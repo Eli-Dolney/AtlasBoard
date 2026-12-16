@@ -33,10 +33,12 @@
   align-items: center;
   gap: var(--space-xl);
   padding: var(--space-xl);
-  background: linear-gradient(135deg, var(--brand-primary), var(--brand-secondary));
+  /* A large surface stays neutral; the accent is only the ring. */
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-light);
   border-radius: var(--radius-xl);
   margin-bottom: var(--space-xl);
-  color: white;
+  color: var(--text-primary);
 }
 
 .habits-progress-ring-container {
@@ -52,11 +54,11 @@
 }
 
 .habits-progress-ring .habits-progress-bg {
-  stroke: rgba(255, 255, 255, 0.2);
+  stroke: var(--bg-active);
 }
 
 .habits-progress-ring .habits-progress-bar {
-  stroke: white;
+  stroke: var(--accent);
   stroke-linecap: round;
   transition: stroke-dashoffset 0.5s ease;
 }
@@ -321,7 +323,7 @@
 
 .habit-time-option.active {
   border-color: var(--brand-primary);
-  background: rgba(99, 102, 241, 0.1);
+  background: var(--accent-soft);
 }
 
 .habit-icon-options {
@@ -346,7 +348,7 @@
 
 .habit-icon-option.active {
   border-color: var(--brand-primary);
-  background: rgba(99, 102, 241, 0.1);
+  background: var(--accent-soft);
 }
 
 .habit-color-options {

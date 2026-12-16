@@ -77,12 +77,12 @@
 }
 
 .calendar-day.today {
-  background: rgba(99, 102, 241, 0.05);
+  background: var(--accent-soft);
 }
 
 .calendar-day.today .calendar-day-number {
   background: var(--brand-primary);
-  color: white;
+  color: var(--accent-contrast);
 }
 
 .calendar-day-number {
@@ -110,7 +110,7 @@
   font-weight: 500;
   border-radius: var(--radius-sm);
   background: var(--brand-primary);
-  color: white;
+  color: var(--accent-contrast);
   cursor: pointer;
   transition: all var(--transition-fast);
   overflow: hidden;

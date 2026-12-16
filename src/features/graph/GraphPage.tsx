@@ -104,7 +104,7 @@ export default function GraphPage({ workspaceId }: { workspaceId: string }) {
                   source: sourceNode.id,
                   target: targetId,
                   animated: true,
-                  style: { stroke: '#6366f1', strokeWidth: 1.5, strokeDasharray: '5 5' },
+                  style: { stroke: 'var(--brand-primary)', strokeWidth: 1.5, strokeDasharray: '5 5' },
                 })
               }
             })

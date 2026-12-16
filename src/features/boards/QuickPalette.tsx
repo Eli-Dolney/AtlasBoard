@@ -170,7 +170,7 @@ export default function QuickPalette({ open, onClose, actions }: QuickPalettePro
                           }`}
                           style={{
                             background: isSelected ? 'var(--brand-primary)' : 'transparent',
-                            color: isSelected ? 'white' : 'var(--text-primary)'
+                            color: isSelected ? 'var(--accent-contrast)' : 'var(--text-primary)'
                           }}
                           onClick={() => {
                             action.run()

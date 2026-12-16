@@ -2,13 +2,13 @@
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  --shared-accent: #7c3aed;
-  --shared-soft: #ede9fe;
+  --shared-accent: var(--accent);
+  --shared-soft: var(--accent-soft);
   --shared-border: var(--border-light, #e2e8f0);
 }
 .dark .workspace-shell {
-  --shared-accent: #a78bfa;
-  --shared-soft: #2e2450;
+  --shared-accent: var(--accent);
+  --shared-soft: var(--accent-soft);
   --shared-border: #ffffff12;
 }
 .workspace-shell > .app-shell {
@@ -80,18 +80,18 @@
 .shared-app button.primary-action,
 .shared-welcome form > button:first-of-type,
 .shared-editor > .shared-actions > button:first-child {
-  background: #7c3aed;
-  color: white;
-  border-color: #7c3aed;
-  box-shadow: 0 3px 10px #7c3aed22;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-sm);
 }
 .shared-app button.primary-action:hover {
-  background: #6d28d9;
+  background: var(--accent-hover);
 }
 .shared-app input:focus,
 .shared-app select:focus,
 .shared-app textarea:focus {
-  outline: 2px solid #a78bfa66;
+  outline: 2px solid var(--accent-ring);
   outline-offset: 1px;
   border-color: var(--shared-accent);
 }
@@ -400,7 +400,7 @@
 .task-checkbox {
   width: 17px;
   height: 17px;
-  accent-color: #7c3aed;
+  accent-color: var(--accent);
   flex-shrink: 0;
 }
 .task-meta {
@@ -516,7 +516,7 @@
   align-items: center;
 }
 .shared-editor input[type='checkbox'] {
-  accent-color: #7c3aed;
+  accent-color: var(--accent);
   width: 16px;
   height: 16px;
 }
@@ -556,8 +556,8 @@
   margin-bottom: 4px;
 }
 .shared-calendar-day.is-today > strong {
-  background: #7c3aed;
-  color: white;
+  background: var(--accent);
+  color: var(--accent-contrast);
   border-radius: 50%;
 }
 .shared-app .calendar-entry {
@@ -570,7 +570,7 @@
   text-align: left;
   overflow-wrap: anywhere;
   border: 0;
-  border-left: 3px solid #8b5cf6;
+  border-left: 3px solid var(--shared-accent);
   background: var(--shared-soft);
   padding: 7px 8px;
   border-radius: 5px;
@@ -663,13 +663,13 @@
   background: var(--bg-primary);
   color: var(--text-primary);
   border: 1px solid var(--shared-border);
-  border-top: 4px solid #8b5cf6;
+  border-top: 4px solid var(--shared-accent);
   border-radius: 12px;
   box-shadow: var(--shadow-md);
   padding: 14px;
 }
 .shared-node.is-selected {
-  outline: 2px solid #a78bfa;
+  outline: 2px solid var(--accent);
 }
 .shared-node-grip {
   font-size: 10px;
@@ -712,12 +712,12 @@
 }
 .shared-node input[type='checkbox'] {
   width: auto;
-  accent-color: #7c3aed;
+  accent-color: var(--accent);
 }
 .shared-node .react-flow__handle {
   width: 9px;
   height: 9px;
-  background: #8b5cf6;
+  background: var(--shared-accent);
   border-color: var(--bg-primary);
 }
 @media (max-width: 1100px) {

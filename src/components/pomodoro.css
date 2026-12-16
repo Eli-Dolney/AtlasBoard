@@ -180,7 +180,7 @@
 .pomodoro-preset.active {
   border-color: var(--brand-primary);
   background: var(--brand-primary);
-  color: white;
+  color: var(--accent-contrast);
 }
 
 .pomodoro-mini {

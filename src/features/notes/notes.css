@@ -79,7 +79,7 @@
 
 .note-item.active {
   border-color: var(--brand-primary);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+  box-shadow: 0 0 0 2px var(--accent-ring);
 }
 
 .note-item-title {

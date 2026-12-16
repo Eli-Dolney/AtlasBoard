@@ -1,8 +1,8 @@
 /* Reward toast. Moved verbatim from index.css/planner.css; load order unchanged. */
 
-.reward-toast{position:fixed;right:24px;bottom:24px;z-index:10000;display:flex;align-items:center;gap:12px;min-width:260px;padding:14px 18px;border:1px solid rgba(139,92,246,.28);border-radius:16px;background:color-mix(in srgb,var(--bg-primary) 94%,#8b5cf6);box-shadow:var(--shadow-xl);color:var(--text-primary)}
+.reward-toast{position:fixed;right:24px;bottom:24px;z-index:10000;display:flex;align-items:center;gap:12px;min-width:260px;padding:14px 18px;border:1px solid var(--border-default);border-radius:16px;background:color-mix(in srgb,var(--bg-primary) 94%,#8b5cf6);box-shadow:var(--shadow-xl);color:var(--text-primary)}
 
-.reward-toast>span{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:rgba(139,92,246,.12);font-size:22px}
+.reward-toast>span{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--accent-soft);font-size:22px}
 
 .reward-toast div{display:flex;flex-direction:column}
 

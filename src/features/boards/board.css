@@ -163,8 +163,8 @@
   align-items: center;
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-lg);
-  background: linear-gradient(135deg, #7c3aed, #6366f1);
-  color: white;
+  background: var(--brand-primary);
+  color: var(--accent-contrast);
   border-radius: var(--radius-full);
   font-size: 0.875rem;
   font-weight: 600;
@@ -244,7 +244,7 @@
 }
 
 .react-flow__minimap-mask {
-  fill: rgba(99, 102, 241, 0.1) !important;
+  fill: var(--accent-soft) !important;
 }
 
 /* Controls styling */

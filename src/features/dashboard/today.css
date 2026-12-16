@@ -10,11 +10,11 @@
 
 .today-subtitle,.empty-copy{color:var(--text-tertiary)}
 
-.level-card{min-width:190px;padding:16px;border-radius:16px;background:linear-gradient(135deg,var(--brand-primary),#8b5cf6);color:#fff;display:grid;grid-template-columns:1fr auto;gap:8px}
+.level-card{min-width:190px;padding:16px;border-radius:16px;background:var(--bg-elevated);border:1px solid var(--border-light);color:var(--text-primary);display:grid;grid-template-columns:1fr auto;gap:8px}
 
-.xp-track{grid-column:1/-1;height:7px;background:#ffffff38;border-radius:9px;overflow:hidden}
+.xp-track{grid-column:1/-1;height:7px;background:var(--bg-active);border-radius:9px;overflow:hidden}
 
-.xp-track i{display:block;height:100%;background:white;border-radius:9px}
+.xp-track i{display:block;height:100%;background:var(--accent);border-radius:9px}
 
 .quick-capture{display:flex;flex-direction:column;gap:10px;padding:14px;margin-bottom:20px}
 

@@ -11,7 +11,7 @@ body {
 
 .sidebar-brand-icon {
   background: var(--brand-primary);
-  color: var(--bg-primary);
+  color: var(--accent-contrast);
   border-radius: 12px;
   font-size: 14px;
   box-shadow: none;

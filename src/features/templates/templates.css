@@ -59,7 +59,7 @@
 
 .templates-category-btn.active {
   background: var(--brand-primary);
-  color: white;
+  color: var(--accent-contrast);
   border-color: var(--brand-primary);
 }
 
@@ -139,7 +139,7 @@
 
 .custom-template-card{border-color:color-mix(in srgb,var(--brand-primary) 30%,var(--border-light))}
 
-.custom-template-icon{background:linear-gradient(135deg,#6366f1,#a855f7)!important}
+.custom-template-icon{background:var(--brand-primary)!important;color:var(--accent-contrast)}
 
 .danger-text{color:var(--color-error)!important}
 

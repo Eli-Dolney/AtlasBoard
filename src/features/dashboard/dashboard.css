@@ -450,4 +450,4 @@
 
 @keyframes reward-pop{from{opacity:0;transform:translateY(18px) scale(.9)}}
 
-@keyframes reward-glow{40%{box-shadow:0 0 36px rgba(139,92,246,.35)}}
+@keyframes reward-glow{40%{box-shadow:0 0 36px var(--accent-ring)}}

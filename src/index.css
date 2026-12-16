@@ -8,9 +8,18 @@
 
 :root {
   /* Brand Colors */
-  --brand-primary: #416d60;
-  --brand-primary-hover: #305749;
-  --brand-secondary: #879b7e;
+  /* Accent: the one colour that is not grey. Presets below swap these four;
+     a custom accent sets them inline from lib/theme.ts. */
+  --accent: #18181b;
+  --accent-hover: #3f3f46;
+  --accent-contrast: #ffffff;
+  --accent-soft: color-mix(in srgb, var(--accent) 9%, transparent);
+  --accent-ring: color-mix(in srgb, var(--accent) 22%, transparent);
+
+  /* Brand tokens follow the accent, so existing rules need no changes. */
+  --brand-primary: var(--accent);
+  --brand-primary-hover: var(--accent-hover);
+  --brand-secondary: color-mix(in srgb, var(--accent) 78%, #8b8b94);
   --brand-accent: #06b6d4;
   
   /* Semantic Colors */
@@ -33,20 +42,20 @@
   
   /* Light Theme */
   --bg-primary: #ffffff;
-  --bg-secondary: #f7f8f5;
-  --bg-tertiary: #eff2ec;
+  --bg-secondary: #f6f6f7;
+  --bg-tertiary: #eeeeef;
   --bg-elevated: #ffffff;
-  --bg-hover: #edf1ea;
-  --bg-active: #e3eade;
+  --bg-hover: #ececee;
+  --bg-active: #e2e2e5;
   
-  --text-primary: #263b34;
-  --text-secondary: #65736c;
-  --text-tertiary: #77867e;
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-tertiary: #6b6b74;
   --text-inverse: #ffffff;
   
-  --border-light: #e3e8df;
-  --border-default: #d1dacd;
-  --border-strong: #94a3b8;
+  --border-light: #e6e6e8;
+  --border-default: #d4d4d8;
+  --border-strong: #a1a1aa;
   
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
@@ -83,9 +92,9 @@
   --sidebar-collapsed-width: 64px;
 }
 
-.local-save-pill { display:inline-flex; align-items:center; gap:.45rem; padding:.4rem .7rem; border:1px solid rgba(16,185,129,.25); border-radius:999px; background:rgba(16,185,129,.08); color:var(--text-secondary); font-size:.75rem; font-weight:600; cursor:pointer; }
+.local-save-pill { display:inline-flex; align-items:center; gap:.45rem; padding:.4rem .7rem; border:1px solid var(--border-light); border-radius:999px; background:var(--bg-primary); color:var(--text-secondary); font-size:.75rem; font-weight:600; cursor:pointer; }
 
-.install-app-pill { display:inline-flex; align-items:center; padding:.42rem .75rem; border:0; border-radius:999px; background:var(--brand-primary); color:white; font-size:.75rem; font-weight:700; cursor:pointer; box-shadow:var(--shadow-sm); }
+.install-app-pill { display:inline-flex; align-items:center; padding:.42rem .75rem; border:0; border-radius:999px; background:var(--brand-primary); color:var(--accent-contrast); font-size:.75rem; font-weight:700; cursor:pointer; box-shadow:var(--shadow-sm); }
 
 .install-app-pill:hover { background:var(--brand-primary-hover); }
 
@@ -96,31 +105,45 @@
 }
 
 .dark {
-  /* Brand Colors */
-  --brand-primary: #8dbdaa;
-  --brand-primary-hover: #aad2c0;
-  --brand-secondary: #718c7b;
+  --accent: #f4f4f5;
+  --accent-hover: #ffffff;
+  --accent-contrast: #18181b;
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-ring: color-mix(in srgb, var(--accent) 30%, transparent);
 
-  --bg-primary: #17221e;
-  --bg-secondary: #111b17;
-  --bg-tertiary: #213029;
-  --bg-elevated: #1b2822;
-  --bg-hover: #26372e;
-  --bg-active: #304638;
+  --bg-primary: #18181b;
+  --bg-secondary: #0f0f10;
+  --bg-tertiary: #232326;
+  --bg-elevated: #1f1f23;
+  --bg-hover: #27272a;
+  --bg-active: #323236;
   
-  --text-primary: #e1e9e3;
-  --text-secondary: #a8b8ac;
-  --text-tertiary: #92a698;
-  --text-inverse: #0f172a;
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-tertiary: #8b8b94;
+  --text-inverse: #0f0f10;
   
-  --border-light: #2b3c31;
-  --border-default: #3f5546;
-  --border-strong: #64748b;
+  --border-light: #27272a;
+  --border-default: #3a3a3f;
+  --border-strong: #63636b;
   
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.3);
   --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.4), 0 4px 6px -4px rgb(0 0 0 / 0.3);
 }
+
+/* Accent presets. Graphite is the default above. Light values pass 4.5:1
+   with white labels; dark values are lighter and take a dark label. */
+[data-accent='blue'] { --accent: #2563eb; --accent-hover: #1d4ed8; --accent-contrast: #ffffff; }
+[data-accent='violet'] { --accent: #7c3aed; --accent-hover: #6d28d9; --accent-contrast: #ffffff; }
+[data-accent='teal'] { --accent: #0f766e; --accent-hover: #115e59; --accent-contrast: #ffffff; }
+[data-accent='rose'] { --accent: #e11d48; --accent-hover: #be123c; --accent-contrast: #ffffff; }
+[data-accent='amber'] { --accent: #b45309; --accent-hover: #92400e; --accent-contrast: #ffffff; }
+.dark[data-accent='blue'] { --accent: #60a5fa; --accent-hover: #93c5fd; --accent-contrast: #0b1220; }
+.dark[data-accent='violet'] { --accent: #a78bfa; --accent-hover: #c4b5fd; --accent-contrast: #150b2e; }
+.dark[data-accent='teal'] { --accent: #2dd4bf; --accent-hover: #5eead4; --accent-contrast: #042f2e; }
+.dark[data-accent='rose'] { --accent: #fb7185; --accent-hover: #fda4af; --accent-contrast: #3b0613; }
+.dark[data-accent='amber'] { --accent: #fbbf24; --accent-hover: #fcd34d; --accent-contrast: #2b1a02; }
 
 /* Base Styles */
 
@@ -362,13 +385,8 @@ body {
 
 .btn-primary {
   background: var(--brand-primary);
-  color: #fff;
+  color: var(--accent-contrast);
   border-color: var(--brand-primary);
-}
-
-/* The dark brand colour is light, so its label goes dark. */
-.dark .btn-primary {
-  color: #10231a;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -782,7 +800,7 @@ body {
 
 .filter-tag:hover {
   background: var(--brand-primary);
-  color: white;
+  color: var(--accent-contrast);
 }
 
 /* ============================================
@@ -1072,7 +1090,7 @@ html {
 
 .quick-palette-item.selected {
   background: var(--brand-primary);
-  color: white;
+  color: var(--accent-contrast);
 }
 
 .quick-palette-icon {
@@ -1178,7 +1196,7 @@ html {
 
 .progress-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--brand-primary), var(--color-success));
+  background: var(--brand-primary);
   border-radius: var(--radius-full);
   transition: width 0.3s ease;
 }
@@ -1192,7 +1210,7 @@ html {
   width: 56px;
   height: 56px;
   background: linear-gradient(135deg, var(--brand-primary), var(--brand-secondary));
-  color: white;
+  color: var(--accent-contrast);
   border: none;
   border-radius: var(--radius-full);
   font-size: 1.5rem;

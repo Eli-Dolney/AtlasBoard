@@ -113,7 +113,7 @@
 }
 
 .gantt-day.today {
-  background: rgba(99, 102, 241, 0.1);
+  background: var(--accent-soft);
   color: var(--brand-primary);
   font-weight: 600;
 }

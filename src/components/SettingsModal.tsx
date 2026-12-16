@@ -7,7 +7,7 @@ import { disableSync, enableBrowserFolder, enableElectronFolder, resumeBrowserFo
 import { createWorkspace, deleteWorkspace, listWorkspaces, updateWorkspace, workspaceCounts } from '../lib/workspace'
 import '../components/workspace-switcher.css'
 import { db } from '../lib/db'
-import { applyTheme, getStoredTheme, type ThemePreference } from '../lib/theme'
+import { ACCENT_PRESETS, applyAccent, applyTheme, getStoredAccent, getStoredTheme, isDarkActive, type AccentPreference, type ThemePreference } from '../lib/theme'
 import { createSafetyBackup, getSafetyBackupMeta, restoreLatestSafetyBackup, importWorkspaceBackup } from '../lib/safetyBackup'
 import 'dexie-export-import'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -28,6 +28,11 @@ export function SettingsModal({ isOpen, onClose, workspaceId, onSwitchWorkspace,
   const [backupMeta, setBackupMeta] = useState(() => getSafetyBackupMeta())
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab)
   const [theme, setTheme] = useState<ThemePreference>(() => getStoredTheme())
+  const [accent, setAccent] = useState<AccentPreference>(() => getStoredAccent())
+  const chooseAccent = (next: AccentPreference) => {
+    setAccent(next)
+    applyAccent(next)
+  }
   const fileInputRef = useRef<HTMLInputElement>(null)
   const areas = useLiveQuery(() => db.areas.where('workspaceId').equals(workspaceId).sortBy('sort'), [workspaceId], [])
   const player = useLiveQuery(() => db.playerProfiles.where('workspaceId').equals(workspaceId).first(), [workspaceId], undefined)
@@ -584,6 +589,38 @@ export function SettingsModal({ isOpen, onClose, workspaceId, onSwitchWorkspace,
                       <span>{opt.label}</span>
                     </button>
                   ))}
+                </div>
+              </div>
+              <div>
+                <h3 className="font-medium mb-2" style={{ color: 'var(--text-primary)' }}>
+                  Accent
+                </h3>
+                <p className="text-sm mb-4" style={{ color: 'var(--text-tertiary)' }}>
+                  The one colour used for buttons, links and selection. Everything else stays grey.
+                </p>
+                <div className="accent-swatches" role="radiogroup" aria-label="Accent colour">
+                  {ACCENT_PRESETS.map(preset => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={accent === preset.id}
+                      className={`accent-swatch ${accent === preset.id ? 'active' : ''}`}
+                      onClick={() => chooseAccent(preset.id)}
+                    >
+                      <i style={{ background: preset.swatch[isDarkActive() ? 1 : 0] }} />
+                      {preset.label}
+                    </button>
+                  ))}
+                  <label className={`accent-swatch ${accent.startsWith('#') ? 'active' : ''}`}>
+                    <input
+                      type="color"
+                      aria-label="Custom accent colour"
+                      value={accent.startsWith('#') ? accent : '#2563eb'}
+                      onChange={e => chooseAccent(e.target.value as AccentPreference)}
+                    />
+                    Custom
+                  </label>
                 </div>
               </div>
               <div><h3 className="font-medium mb-2">Local reminders</h3><p className="text-sm mb-4" style={{color:'var(--text-tertiary)'}}>Atlas only asks for notification access when you choose. Reminders stay on this device.</p><button className="btn btn-secondary" disabled={!('Notification' in window)||Notification.permission==='granted'} onClick={async()=>{if('Notification' in window){const permission=await Notification.requestPermission();if(permission==='granted') window.location.reload()}}}>{'Notification' in window&&Notification.permission==='granted'?'✓ Reminders enabled':'Enable reminders'}</button></div>

@@ -155,7 +155,7 @@ export function WelcomeScreen({ onSelectTemplate, onDismiss }: WelcomeScreenProp
               key={cat}
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                 selectedCategory === cat 
-                  ? 'bg-[var(--brand-primary)] text-white shadow-md' 
+                  ? 'bg-[var(--brand-primary)] text-[var(--accent-contrast)] shadow-md' 
                   : 'bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
               }`}
               onClick={() => setSelectedCategory(cat)}
@@ -196,7 +196,7 @@ export function WelcomeScreen({ onSelectTemplate, onDismiss }: WelcomeScreenProp
         {/* Quick Tips for ADHD */}
         <div 
           className="rounded-xl p-6 mb-6"
-          style={{ background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.1), rgba(99, 102, 241, 0.05))', border: '1px solid rgba(139, 92, 246, 0.2)' }}
+          style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-light)' }}
         >
           <h3 className="font-semibold mb-3 flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
             <span>⚡</span> Quick Tips for Focus
