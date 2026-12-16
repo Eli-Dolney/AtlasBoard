@@ -18,13 +18,13 @@ The Docker app does not require installing Node.js or PostgreSQL on the Mac.
 
 ## Your existing personal planner
 
-Personal stays in the browser's existing local database. Shared content uses separate account/project storage and never enters Personal search or Personal backups. Notes, habits, goals, and other personal tools remain in Personal.
+Personal stays in the browser's existing local database unless you turn on **Sync between your devices → Through this Atlas server**, which keeps a merged copy for your account on this server so your phone and other computers stay in step (see [Public sharing](PUBLIC-SHARING.md#sync-your-own-planner-between-iphone-pc-and-mac)). Shared content uses separate account/project storage and never enters Personal search or Personal backups. Notes, habits, goals, and other personal tools remain in Personal.
 
 Browser data belongs to a website address. If you used Atlas on GitHub Pages or another local port, export a backup **there**, then restore it in Personal at `http://localhost:8080` to bring those boards to this address. Back up any existing data at the destination first.
 
 Copying a board keeps the original. The preview reports removed private references; only board content and embedded lists are copied. Linked personal tasks, notes, and calendar records are excluded. Shared cards use a simpler layout than the personal canvas; existing node content remains editable as fields. HTML from copied rich notes is displayed as text, never executed. Shared notes do not yet have the personal rich-text toolbar.
 
-Personal remains device/browser-local, not separated by server login. If people share one physical browser profile, use separate browser profiles for private personal planning.
+Personal data on a device belongs to the browser, not to whoever is signed in to the server. If people share one physical browser profile, use separate browser profiles for private personal planning.
 
 ## Two-person test checklist
 

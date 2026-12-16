@@ -3,7 +3,8 @@ import { formatBytes, getStorageStatus, requestPersistentStorage, type StorageSt
 import { buildMarkdownArchive } from '../lib/exportAll'
 import { downloadBlob } from '../lib/markdown'
 import { chooseDesktopBackupFolder, getDesktopBackupInfo, isDesktopApp, revealDesktopBackupFolder, runDesktopBackup, type DesktopBackupInfo } from '../lib/desktopBackup'
-import { disableSync, enableBrowserFolder, enableElectronFolder, resumeBrowserFolder, setDeviceName, syncNow, useSyncStatus } from '../lib/sync/syncManager'
+import { disableSync, enableBrowserFolder, enableElectronFolder, enableServerSync, probeServer, resumeBrowserFolder, setDeviceName, syncNow, useSyncStatus } from '../lib/sync/syncManager'
+import type { ServerProbe } from '../lib/sync/serverSync'
 import { createWorkspace, deleteWorkspace, listWorkspaces, updateWorkspace, workspaceCounts } from '../lib/workspace'
 import '../components/workspace-switcher.css'
 import { db } from '../lib/db'
@@ -45,6 +46,7 @@ export function SettingsModal({ isOpen, onClose, workspaceId, onSwitchWorkspace,
   const [notice, setNotice] = useState<string | null>(null)
   const sync = useSyncStatus()
   const [syncNotice, setSyncNotice] = useState<string | null>(null)
+  const [server, setServer] = useState<ServerProbe | null>(null)
   const runSync = async (job: () => Promise<unknown>) => {
     setBusy('sync')
     setSyncNotice(null)
@@ -62,6 +64,7 @@ export function SettingsModal({ isOpen, onClose, workspaceId, onSwitchWorkspace,
     let cancelled = false
     void getStorageStatus().then(status => !cancelled && setStorage(status))
     if (isDesktopApp()) void getDesktopBackupInfo().then(info => !cancelled && setDesktop(info))
+    void probeServer().then(probe => !cancelled && setServer(probe))
     return () => {
       cancelled = true
     }
@@ -405,7 +408,7 @@ export function SettingsModal({ isOpen, onClose, workspaceId, onSwitchWorkspace,
               <div className="rounded-lg p-4" style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-light)' }}>
                 <h3 className="font-medium mb-1" style={{ color: 'var(--text-primary)' }}>Sync between your devices</h3>
                 <p className="text-sm mb-3" style={{ color: 'var(--text-tertiary)' }}>
-                  No account needed. Pick a folder that iCloud Drive, Dropbox, Syncthing, or a shared drive already keeps in sync. Each device writes its own file there and merges the others, so edits from both sides are kept.
+                  Every device keeps its own full copy and works offline. Sync merges them, so edits from both sides are kept.
                 </p>
                 {sync.enabled ? (
                   <>
@@ -414,7 +417,7 @@ export function SettingsModal({ isOpen, onClose, workspaceId, onSwitchWorkspace,
                         <b>{sync.busy ? 'Syncing…' : sync.lastError ? 'Sync problem' : sync.lastPullAt ? `Synced ${new Date(Math.max(sync.lastPullAt, sync.lastPushAt ?? 0)).toLocaleTimeString()}` : 'Connected'}</b>
                         <small>
                           {sync.folderLabel}
-                          {sync.peers.length ? ` · with ${sync.peers.map(p => p.name).join(', ')}` : ' · no other device yet'}
+                          {sync.peers.length ? ` · with ${sync.peers.map(p => p.name).join(', ')}` : sync.mode === 'server' ? ' · no other device online' : ' · no other device yet'}
                         </small>
                         {sync.lastError && <small style={{ color: 'var(--color-error)' }}>{sync.lastError}</small>}
                       </span>
@@ -440,16 +443,41 @@ export function SettingsModal({ isOpen, onClose, workspaceId, onSwitchWorkspace,
                       Reconnect
                     </button>
                   </div>
-                ) : sync.supportsElectron ? (
-                  <button className="btn btn-primary" disabled={busy !== null} onClick={() => void runSync(enableElectronFolder)}>
-                    {busy === 'sync' ? 'Setting up…' : '📁 Choose a synced folder…'}
-                  </button>
-                ) : sync.supportsFolderPicker ? (
-                  <button className="btn btn-primary" disabled={busy !== null} onClick={() => void runSync(enableBrowserFolder)}>
-                    {busy === 'sync' ? 'Setting up…' : '📁 Choose a synced folder…'}
-                  </button>
                 ) : (
-                  <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Folder sync works in the desktop app and in Chrome or Edge. Safari and Firefox cannot open folders yet; use Download / share copy to move data instead.</p>
+                  <div className="sync-choices">
+                    {server && server.state !== 'unavailable' && (
+                      <div className="backup-status">
+                        <span>
+                          <b>Through this Atlas server</b>
+                          <small>
+                            {server.state === 'signed-out'
+                              ? 'Works on iPhone, PC and Mac. Sign in under Shared projects, then come back here.'
+                              : server.hasData
+                                ? `Signed in as ${server.account.username}. This device will join your other devices; a safety copy is saved first, and where both hold the same item the synced copy is kept.`
+                                : `Signed in as ${server.account.username}. This device's planner becomes the starting copy for your other devices.`}
+                          </small>
+                        </span>
+                        <button className="btn btn-primary btn-sm" disabled={busy !== null || server.state !== 'signed-in'} onClick={() => void runSync(enableServerSync)}>
+                          {busy === 'sync' ? 'Setting up…' : 'Turn on'}
+                        </button>
+                      </div>
+                    )}
+                    {sync.supportsElectron || sync.supportsFolderPicker ? (
+                      <div className="backup-status">
+                        <span>
+                          <b>Through a shared folder</b>
+                          <small>No account needed. Pick a folder that iCloud Drive, Dropbox, Syncthing, or a shared drive already keeps in sync.</small>
+                        </span>
+                        <button className="btn btn-secondary btn-sm" disabled={busy !== null} onClick={() => void runSync(sync.supportsElectron ? enableElectronFolder : enableBrowserFolder)}>
+                          {busy === 'sync' ? 'Setting up…' : 'Choose folder…'}
+                        </button>
+                      </div>
+                    ) : (
+                      (!server || server.state === 'unavailable') && (
+                        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Open Atlas from your own Atlas server to sync every device through it. Folder sync works in the desktop app and in Chrome or Edge; Safari and Firefox cannot open folders, so use Download / share copy to move data instead.</p>
+                      )
+                    )}
+                  </div>
                 )}
                 {syncNotice && <p className="text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>{syncNotice}</p>}
               </div>
@@ -476,7 +504,7 @@ export function SettingsModal({ isOpen, onClose, workspaceId, onSwitchWorkspace,
                 </div>
               )}
 
-              <div className="sharing-note"><span>👥</span><div><b>Testing together</b><p>Sending a copy lets someone try the same setup safely. Changes do not sync live between devices yet, so each person keeps their own copy.</p></div></div>
+              <div className="sharing-note"><span>👥</span><div><b>Testing together</b><p>Sending a copy lets someone try the same setup safely. A copy is separate: later changes stay with whoever made them.</p></div></div>
 
               {/* Show Welcome Screen */}
               <div>
@@ -529,7 +557,7 @@ export function SettingsModal({ isOpen, onClose, workspaceId, onSwitchWorkspace,
                       100% Local Storage
                     </h4>
                     <p className="text-sm" style={{ color: 'var(--text-tertiary)' }}>
-                      Your data is saved in this browser. Nothing is sent to a server, and Atlas does not connect to or change your existing calendar.
+                      {sync.mode === 'server' ? 'Your data is saved in this browser and synced with your own Atlas server.' : 'Your data is saved in this browser. Nothing is sent to a server.'} Atlas does not connect to or change your existing calendar.
                     </p>
                     {storage && (
                       <div className="backup-status">

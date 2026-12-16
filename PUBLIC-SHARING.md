@@ -57,6 +57,26 @@ If you change your mind before setting up the route, remove `PUBLIC_ORIGIN` from
 
 A link works once and expires after seven days. Don't share one link with several people; generate one for each person. Your personal server username/password should not be shared.
 
+## Sync your own planner between iPhone, PC and Mac
+
+Your personal planner can follow you between devices through this same server. Every device keeps a full copy and works offline; when it is online it merges with the others. The data lives on your MacBook, not with a cloud company. Other accounts on the server cannot see it.
+
+Sign-in belongs to the website address, so **every device uses Atlas at `https://atlas.elidolney.dev`** (not the GitHub Pages copy and not the Mac desktop app).
+
+1. **Start with the device that has your real data.** If that data is in another copy of Atlas (GitHub Pages, the desktop app, localhost), open it there, choose **Settings → Data & Backup → Download / share copy**, then open `https://atlas.elidolney.dev`, choose **Personal**, and restore the copy.
+2. Sign in under **Shared projects**, go back to **Personal**, and open **Settings → Data & Backup → Sync between your devices → Through this Atlas server → Turn on**. This device becomes the starting copy.
+3. On each other device open the same address, sign in with the same account, and turn sync on the same way. Install it for daily use: **iPhone:** Safari → Share → Add to Home Screen. **PC / Mac:** Chrome or Edge → Install app.
+
+When a device joins, Atlas first saves a safety copy of what is on it. Items that only that device has are added to the rest. Where the device and the server both hold the *same* item, the synced copy is kept.
+
+Good to know:
+
+- The header shows **Synced across devices**, and Settings lists the other devices that are online.
+- Sync needs the MacBook awake and connected. If it is off, every device keeps working and catches up later.
+- Sign-in lasts seven days. If a device says it is signed out, sign in under Shared projects again and syncing resumes; nothing is lost in between.
+- **Stop syncing** keeps everything on that device and only disconnects it.
+- `scripts/shared/backup.command` now includes everyone's synced planner along with the shared projects.
+
 ## Plan videos and life
 
 - **Tasks:** make a list for each video, or lists named Scripts, Filming, Editing, and Publishing. Assign tasks and due dates; use Status columns to see To do, In progress, Blocked, and Done.

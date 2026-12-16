@@ -3,6 +3,7 @@ import * as Y from 'yjs'
 import { AtlasDB } from '../db'
 import { createMirror, REMOTE_ORIGIN, tableMap, type Mirror } from './yjsMirror'
 import { SyncEngine, memoryFolder } from './folderSync'
+import { ServerSyncEngine, joinServer, probeServer, type ServerEngineOptions } from './serverSync'
 import { blobToBytes } from '../attachments'
 
 let counter = 0
@@ -163,5 +164,142 @@ describe('folder sync between two devices', () => {
     expect((await a.db.tasks.get('t1'))?.title).toBe('Edited on B')
     engineA.stop()
     engineB.stop()
+  })
+})
+
+// Stands in for the server: one shared doc that relays updates between the
+// devices connected to it, and a file store behind the attachment routes.
+function fakeServer() {
+  const doc = new Y.Doc()
+  const files = new Map<string, Uint8Array>()
+  let uploads = 0
+  const createProvider: NonNullable<ServerEngineOptions['createProvider']> = options => {
+    const device = options.document!
+    const provider = {
+      destroy: () => {
+        device.off('update', toServer)
+        doc.off('update', toDevice)
+      },
+      setAwarenessField: () => undefined,
+      sendStateless: () => undefined,
+    }
+    const toServer = (update: Uint8Array, origin: unknown) => {
+      if (origin !== provider) Y.applyUpdate(doc, update, provider)
+    }
+    const toDevice = (update: Uint8Array, origin: unknown) => {
+      if (origin !== provider) Y.applyUpdate(device, update, provider)
+    }
+    Y.applyUpdate(device, Y.encodeStateAsUpdate(doc), provider)
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(device), provider)
+    device.on('update', toServer)
+    doc.on('update', toDevice)
+    queueMicrotask(() => options.onSynced?.({ state: true }))
+    return provider as unknown as Awaited<ReturnType<NonNullable<ServerEngineOptions['createProvider']>>>
+  }
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input)
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+    if (path === '/api/personal/attachments') return json({ ids: [...files.keys()] })
+    const id = decodeURIComponent(path.split('/').pop()!)
+    if (init?.method === 'PUT') {
+      uploads += 1
+      files.set(id, new Uint8Array(init.body as Uint8Array))
+      return json({ ok: true })
+    }
+    return files.has(id) ? new Response(files.get(id) as BodyInit) : json({ error: 'File not found' }, 404)
+  }) as typeof fetch
+  return { doc, files, createProvider, fetcher, uploads: () => uploads }
+}
+
+describe('sync through the server', () => {
+  const account = { id: 'user-1', username: 'eli' }
+
+  it('joins a second device: server rows win on the same item, device-only rows are added, edits flow both ways', async () => {
+    const a = await openDb()
+    const b = await openDb()
+    cleanup.push(a, b)
+    const server = fakeServer()
+    const options = { account, createProvider: server.createProvider, fetcher: server.fetcher }
+    await a.db.tasks.bulkAdd([
+      { id: 'shared', listId: 'l1', title: 'Kept from the first device', sort: 0 },
+      { id: 'only-a', listId: 'l1', title: 'Only on A', sort: 1 },
+    ])
+    const engineA = new ServerSyncEngine(a.db, a.mirror.doc, { ...options, deviceId: 'dev-a', deviceName: 'PC' })
+    await joinServer(a.mirror, engineA)
+    expect(tableMap(server.doc, 'tasks').size).toBe(2)
+
+    await b.db.tasks.bulkAdd([
+      { id: 'shared', listId: 'l1', title: 'Stale copy on the phone', sort: 0 },
+      { id: 'only-b', listId: 'l1', title: 'Only on B', sort: 2 },
+    ])
+    // Mirrored while offline, as a real device would have done before joining.
+    const engineB = new ServerSyncEngine(b.db, b.mirror.doc, { ...options, deviceId: 'dev-b', deviceName: 'iPhone' })
+    await joinServer(b.mirror, engineB)
+    await a.mirror.flush()
+
+    expect((await b.db.tasks.get('only-a'))?.title).toBe('Only on A')
+    expect((await a.db.tasks.get('only-b'))?.title).toBe('Only on B')
+    // Both sides end on one copy of the shared item, never a mix of the two.
+    const sharedA = (await a.db.tasks.get('shared'))?.title
+    expect(sharedA).toBe((await b.db.tasks.get('shared'))?.title)
+    expect(tableMap(server.doc, 'tasks').get('shared')!.get('title')).toBe(sharedA)
+
+    await b.db.tasks.update('only-a', { title: 'Edited on the phone' })
+    await a.mirror.flush()
+    expect((await a.db.tasks.get('only-a'))?.title).toBe('Edited on the phone')
+    await a.db.tasks.delete('only-b')
+    await b.mirror.flush()
+    expect(await b.db.tasks.get('only-b')).toBeUndefined()
+    expect(engineB.getStatus().lastPullAt).not.toBeNull()
+
+    // After stopping, nothing further reaches the server.
+    engineA.stop()
+    await a.db.tasks.add({ id: 'after-stop', listId: 'l1', title: 'Local only', sort: 3 })
+    expect(tableMap(server.doc, 'tasks').has('after-stop')).toBe(false)
+    engineB.stop()
+  })
+
+  it('uploads files the server lacks and downloads the ones a device lacks, without sending them back', async () => {
+    const a = await openDb()
+    const b = await openDb()
+    cleanup.push(a, b)
+    const server = fakeServer()
+    const options = { account, createProvider: server.createProvider, fetcher: server.fetcher }
+    const attachment = { id: 'att1', workspaceId: 'ws', name: 'x.png', type: 'image/png', size: 3, blob: new Blob(['abc'], { type: 'image/png' }), createdAt: 1 }
+    await a.db.attachments.add(attachment)
+    vi.spyOn(a.db.attachments, 'toArray').mockResolvedValue([attachment])
+    const stored: Array<{ id: string; type: string; blob: Blob }> = []
+    const engineB = new ServerSyncEngine(b.db, b.mirror.doc, { ...options, deviceId: 'dev-b', deviceName: 'iPhone' })
+    vi.spyOn(b.db.attachments, 'toArray').mockImplementation((async () => stored) as unknown as typeof b.db.attachments.toArray)
+    vi.spyOn(b.db.attachments, 'put').mockImplementation((async (row: { id: string; type: string; blob: Blob }) => {
+      stored.push(row)
+      engineB.noteLocalAttachment(row.id) // what the mirror does when a row is written
+      return row.id
+    }) as unknown as typeof b.db.attachments.put)
+
+    const engineA = new ServerSyncEngine(a.db, a.mirror.doc, { ...options, deviceId: 'dev-a', deviceName: 'PC' })
+    await joinServer(a.mirror, engineA)
+    await engineA.sweepAttachments()
+    expect(new TextDecoder().decode(server.files.get('att1'))).toBe('abc')
+
+    await joinServer(b.mirror, engineB)
+    await engineB.sweepAttachments()
+    expect(stored.map(r => r.id)).toEqual(['att1'])
+    expect(stored[0].type).toBe('image/png')
+    expect(new TextDecoder().decode(await blobToBytes(stored[0].blob))).toBe('abc')
+    await engineB.sweepAttachments()
+    expect(server.uploads()).toBe(1)
+    engineA.stop()
+    engineB.stop()
+  })
+
+  it('tells a real server from a static host and a signed-out visitor', async () => {
+    const respond = (status: number, body: unknown, type = 'application/json') =>
+      new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'Content-Type': type } })
+    const routes = (table: Record<string, Response>) => (async (input: RequestInfo | URL) => table[String(input)].clone()) as typeof fetch
+    expect(await probeServer(routes({ '/api/me': respond(200, '<html></html>', 'text/html') }))).toEqual({ state: 'unavailable' })
+    expect(await probeServer(routes({ '/api/me': respond(401, { error: 'Please sign in' }) }))).toEqual({ state: 'signed-out' })
+    expect(await probeServer(routes({ '/api/me': respond(200, account), '/api/personal': respond(404, { error: 'Unknown API endpoint' }) }))).toEqual({ state: 'unavailable' })
+    expect(await probeServer(routes({ '/api/me': respond(200, account), '/api/personal': respond(200, { hasData: true, updatedAt: 'x' }) }))).toEqual({ state: 'signed-in', account, hasData: true })
   })
 })

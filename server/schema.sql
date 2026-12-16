@@ -32,3 +32,14 @@ CREATE TABLE IF NOT EXISTS board_documents (
 -- Upgrade existing shared installations without replacing records or boards.
 ALTER TABLE records DROP CONSTRAINT IF EXISTS records_kind_check;
 ALTER TABLE records ADD CONSTRAINT records_kind_check CHECK (kind IN ('board','task','event','list'));
+
+-- Personal sync: one merged document per account, plus the files it refers to.
+CREATE TABLE IF NOT EXISTS personal_documents (
+  user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  state bytea NOT NULL, updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS personal_attachments (
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  id text NOT NULL, bytes bytea NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(user_id,id)
+);

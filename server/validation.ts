@@ -8,6 +8,8 @@ export const credentials = z.object({
   password: z.string().min(12).max(128),
 })
 export const uuid = z.string().uuid()
+// Attachment ids are made on the device; keep them to a safe, bounded shape.
+export const attachmentId = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/)
 const title = z.string().trim().min(1).max(200)
 export const boardData = z.object({ title })
 export const listData = z.object({ title }).strict()

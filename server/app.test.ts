@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createApp } from './app.js'
 import { testDatabase } from './testing.js'
-import { collaboration } from './collaboration.js'
+import { collaboration, personalDocument, personalOwner } from './collaboration.js'
 import type { Database } from './database.js'
 import type { Server } from 'node:http'
 let db: Database, http: Server, base: string
@@ -249,4 +249,44 @@ test('normal setup/status reads do not consume the sign-in allowance', async () 
     (await request('/login', { username: 'alice', password: 'long-password-123' })).status,
     200
   )
+})
+test('personal sync files belong to one account, and a personal document only to its owner', async () => {
+  const alice = await request('/login', { username: 'alice', password: 'long-password-123' })
+  const bob = await request('/login', { username: 'bob', password: 'another-password-123' })
+  const me = (await request('/me', undefined, alice.cookie)).body
+  assert.deepEqual((await request('/personal', undefined, alice.cookie)).body, {
+    hasData: false,
+    updatedAt: null,
+  })
+  assert.equal((await request('/personal', undefined)).status, 401)
+  const file = (cookie: string, id: string, method = 'GET', body?: Uint8Array) =>
+    fetch(`${base}/api/personal/attachments/${id}`, {
+      method,
+      headers: { Cookie: cookie, ...(body ? { 'Content-Type': 'application/octet-stream' } : {}) },
+      body,
+    })
+  const bytes = new Uint8Array([1, 2, 3, 250])
+  assert.equal((await file(alice.cookie, 'att-1', 'PUT', bytes)).status, 200)
+  assert.equal((await file('', 'att-1', 'PUT', bytes)).status, 401)
+  assert.equal((await file(alice.cookie, 'bad id!', 'PUT', bytes)).status, 400)
+  assert.equal((await file(alice.cookie, 'att-empty', 'PUT', new Uint8Array())).status, 400)
+  const stored = await file(alice.cookie, 'att-1')
+  assert.equal(stored.headers.get('content-type'), 'application/octet-stream')
+  assert.equal(stored.headers.get('content-disposition'), 'attachment')
+  assert.deepEqual(new Uint8Array(await stored.arrayBuffer()), bytes)
+  // Another account sees neither the file nor its name.
+  assert.equal((await file(bob.cookie, 'att-1')).status, 404)
+  assert.deepEqual((await request('/personal/attachments', undefined, bob.cookie)).body, {
+    ids: [],
+  })
+  assert.deepEqual((await request('/personal/attachments', undefined, alice.cookie)).body, {
+    ids: ['att-1'],
+  })
+  assert.equal((await file(bob.cookie, 'att-1', 'DELETE')).status, 200)
+  assert.equal((await file(alice.cookie, 'att-1')).status, 200)
+  assert.equal((await file(alice.cookie, 'att-1', 'DELETE')).status, 200)
+  assert.equal((await file(alice.cookie, 'att-1')).status, 404)
+  assert.equal(personalOwner(personalDocument(me.id)), me.id)
+  assert.equal(personalOwner('2f1c0e9e-6f0b-4d0e-9d55-0d5a0d6f3a11'), null)
+  assert.throws(() => personalOwner('personal:not-a-user'))
 })

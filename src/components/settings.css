@@ -18,7 +18,11 @@
 
 .backup-status small { color:var(--text-tertiary); }
 
-.sharing-note { display:flex; gap:.75rem; padding:.85rem; border-radius:var(--radius-lg); background:rgba(59,130,246,.07); border:1px solid rgba(59,130,246,.18); }
+.sync-choices { display:grid; }
+
+.sync-choices .backup-status button { flex:none; }
+
+.sharing-note { display:flex; gap:.75rem; padding:.85rem; border-radius:var(--radius-lg); background:var(--bg-secondary); border:1px solid var(--border-light); }
 
 .sharing-note>span { font-size:1.25rem; }
 

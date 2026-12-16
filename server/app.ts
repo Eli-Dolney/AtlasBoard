@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { z, ZodError } from 'zod'
 import * as Y from 'yjs'
 import type { Database } from './database.js'
-import { credentials, uuid, parseData, graphSchema } from './validation.js'
+import { credentials, uuid, parseData, graphSchema, attachmentId } from './validation.js'
 import { digest, token, hashPassword, verifyPassword, sessionCookie } from './security.js'
 import { prepareCopy, seedGraph } from '../src/features/shared/boardModel.js'
 
@@ -414,6 +414,54 @@ export function createApp(
       clearInterval(timer)
       streams.delete(entry)
     })
+  })
+  // ----- Personal sync: the files (images, uploads) a person's own planner refers to.
+  // The planner itself travels over the live connection as `personal:<user id>`.
+  const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024
+  app.get('/api/personal', async (req, res) => {
+    const user = await identity(req.headers.cookie)
+    const r = await db.query('SELECT updated_at FROM personal_documents WHERE user_id=$1', [
+      user.id,
+    ])
+    res.json({ hasData: !!r.rows[0], updatedAt: r.rows[0]?.updated_at ?? null })
+  })
+  app.get('/api/personal/attachments', async (req, res) => {
+    const user = await identity(req.headers.cookie)
+    const r = await db.query('SELECT id FROM personal_attachments WHERE user_id=$1', [user.id])
+    res.json({ ids: r.rows.map(row => row.id) })
+  })
+  app.get('/api/personal/attachments/:id', async (req, res) => {
+    const user = await identity(req.headers.cookie)
+    const r = await db.query('SELECT bytes FROM personal_attachments WHERE user_id=$1 AND id=$2', [
+      user.id,
+      attachmentId.parse(req.params.id),
+    ])
+    if (!r.rows[0]) throw new HttpError(404, 'File not found')
+    // Always a download, never a page: uploaded bytes are not trusted as HTML.
+    res
+      .set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment' })
+      .send(Buffer.from(r.rows[0].bytes))
+  })
+  app.put(
+    '/api/personal/attachments/:id',
+    express.raw({ type: 'application/octet-stream', limit: MAX_ATTACHMENT_BYTES }),
+    async (req, res) => {
+      const user = await identity(req.headers.cookie)
+      if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, 'Empty file')
+      await db.query(
+        'INSERT INTO personal_attachments(user_id,id,bytes) VALUES($1,$2,$3) ON CONFLICT (user_id,id) DO UPDATE SET bytes=EXCLUDED.bytes',
+        [user.id, attachmentId.parse(req.params.id), req.body]
+      )
+      res.json({ ok: true })
+    }
+  )
+  app.delete('/api/personal/attachments/:id', async (req, res) => {
+    const user = await identity(req.headers.cookie)
+    await db.query('DELETE FROM personal_attachments WHERE user_id=$1 AND id=$2', [
+      user.id,
+      attachmentId.parse(req.params.id),
+    ])
+    res.json({ ok: true })
   })
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Unknown API endpoint')))
   if (config.dist) app.use(express.static(resolve(config.dist), { index: 'index.html' }))

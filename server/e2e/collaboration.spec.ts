@@ -189,7 +189,7 @@ test('two people collaborate, recover offline edits, keep projects private, and 
   await a.evaluate(() => document.documentElement.classList.add('dark'))
   await expect(a.getByRole('button', { name: 'Personal', exact: true })).toHaveCSS(
     'background-color',
-    'rgb(15, 23, 42)'
+    'rgb(24, 24, 27)'
   )
   await a.screenshot({
     path: 'test-results/shared-tasks-dark.png',

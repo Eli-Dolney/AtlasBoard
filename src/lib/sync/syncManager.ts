@@ -1,13 +1,19 @@
 import { useSyncExternalStore } from 'react'
+import * as Y from 'yjs'
 import { db } from '../db'
 import { createMirror } from './yjsMirror'
+import type { ServerSyncEngine, ServerAccount, ServerProbe } from './serverSync'
+
+// The server transport loads only when it is used or looked for.
+const serverSync = () => import('./serverSync')
+export const probeServer = async (): Promise<ServerProbe> => (await serverSync()).probeServer()
 import { SyncEngine, deviceIdentity, directoryHandleFolder, electronFolder, type FolderAdapter, type SyncStatus } from './folderSync'
 import { kvDelete, kvGet, kvSet } from './kv'
 
 // Owns the one mirror and engine for the app, remembers how sync was set up,
 // and exposes a small store for the UI.
 
-type SyncConfig = { mode: 'electron'; folder: string } | { mode: 'fsaccess' }
+type SyncConfig = { mode: 'electron'; folder: string } | { mode: 'fsaccess' } | { mode: 'server'; account: ServerAccount }
 const CONFIG_KEY = 'atlas-sync-config'
 const HANDLE_KEY = 'sync-directory-handle'
 
@@ -42,7 +48,7 @@ export const mirror = createMirror(db, {
   },
 })
 
-let engine: SyncEngine | null = null
+let engine: SyncEngine | ServerSyncEngine | null = null
 const listeners = new Set<() => void>()
 let view: SyncView = {
   enabled: false,
@@ -86,7 +92,9 @@ export async function bootSync() {
   const config = readConfig()
   if (!config) return
   try {
-    if (config.mode === 'electron') {
+    if (config.mode === 'server') {
+      await startServer(config.account, false)
+    } else if (config.mode === 'electron') {
       const bridge = window.atlasDesktop?.sync
       if (!bridge) return
       await start(electronFolder(config.folder, bridge), 'electron')
@@ -100,6 +108,53 @@ export async function bootSync() {
   } catch (error) {
     setView({ lastError: error instanceof Error ? error.message : 'Sync could not start.' })
   }
+}
+
+// ----- Through the Atlas server this page came from -----
+async function startServer(account: ServerAccount, joining: boolean) {
+  engine?.stop()
+  await mirror.setActive(true)
+  const { id, name } = deviceIdentity()
+  const { ServerSyncEngine, joinServer } = await serverSync()
+  const next = new ServerSyncEngine(db, mirror.doc, {
+    account,
+    deviceId: id,
+    deviceName: name,
+    onStatus: status => setView({ ...status, mode: 'server', needsPermission: false }),
+  })
+  engine = next
+  setView({ ...next.getStatus(), mode: 'server', needsPermission: false })
+  if (joining) {
+    await joinServer(mirror, next)
+  } else {
+    // Already paired: record anything changed while sync was not running,
+    // then connect. Being offline is fine; the connection retries by itself.
+    await mirror.reconcile()
+    void next.start().catch(error => setView({ lastError: error instanceof Error ? error.message : 'Sync could not connect.' }))
+  }
+}
+
+// Needs a signed-in server account; call from a click.
+export async function enableServerSync() {
+  const probe = await probeServer()
+  if (probe.state === 'unavailable') throw new Error('There is no Atlas server at this address.')
+  if (probe.state === 'signed-out') throw new Error('Sign in under Shared projects first.')
+  // A doc that was emptied by "Stop syncing" still remembers those removals;
+  // connecting it would pass them on. A reload starts from a clean one.
+  if (!mirror.isActive() && Y.encodeStateAsUpdate(mirror.doc).byteLength > 2) throw new Error('Reload Atlas once, then turn sync on.')
+  // Loaded on demand: the backup code is large and only needed for this click.
+  await (await import('../safetyBackup')).createSafetyBackup('before-import')
+  try {
+    await startServer(probe.account, true)
+  } catch (error) {
+    engine?.stop()
+    engine = null
+    await mirror.reset()
+    setView({ enabled: false, mode: null, folderLabel: null, peers: [], busy: false })
+    throw error
+  }
+  localStorage.setItem(CONFIG_KEY, JSON.stringify({ mode: 'server', account: probe.account } satisfies SyncConfig))
+  return true
 }
 
 // Desktop app: pick a folder with the system dialog.
@@ -135,12 +190,16 @@ export async function resumeBrowserFolder() {
 }
 
 export async function disableSync() {
+  const wasServer = view.mode === 'server'
+  // Disconnect first: emptying the mirror must never reach the server.
   engine?.stop()
   engine = null
   localStorage.removeItem(CONFIG_KEY)
   await kvDelete(HANDLE_KEY).catch(() => undefined)
   await mirror.reset()
   setView({ enabled: false, mode: null, folderLabel: null, peers: [], busy: false, needsPermission: false, lastError: null })
+  // Start again from a clean mirror so sync can be turned back on safely.
+  if (wasServer && typeof window !== 'undefined') window.location.reload()
 }
 
 export const syncNow = () => engine?.syncNow() ?? Promise.resolve()
