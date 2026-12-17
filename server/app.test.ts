@@ -290,3 +290,35 @@ test('personal sync files belong to one account, and a personal document only to
   assert.equal(personalOwner('2f1c0e9e-6f0b-4d0e-9d55-0d5a0d6f3a11'), null)
   assert.throws(() => personalOwner('personal:not-a-user'))
 })
+test('a session lasts 30 days and is renewed by use, at most once a day', async () => {
+  const login = await fetch(base + '/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'alice', password: 'long-password-123' }),
+  })
+  const issued = login.headers.get('set-cookie') || ''
+  assert.match(issued, /Max-Age=2592000/)
+  const cookie = issued.split(';')[0]
+  const daysLeft = async () =>
+    Number(
+      (
+        await db.query(
+          'SELECT extract(epoch FROM max(expires_at)-now())/86400 AS days FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.username=$1',
+          ['alice']
+        )
+      ).rows[0].days
+    )
+  assert.ok(Math.abs((await daysLeft()) - 30) < 0.01)
+  // A fresh session is not rewritten on every visit.
+  const fresh = await fetch(base + '/api/me', { headers: { Cookie: cookie } })
+  assert.equal(fresh.status, 200)
+  assert.equal(fresh.headers.get('set-cookie'), null)
+  // A week later, a visit pushes the expiry back out to 30 days and re-issues the cookie.
+  await db.query("UPDATE sessions SET expires_at=now()+interval '23 days'")
+  const later = await fetch(base + '/api/me', { headers: { Cookie: cookie } })
+  assert.match(later.headers.get('set-cookie') || '', new RegExp(`^${cookie};.*Max-Age=2592000`))
+  assert.ok(Math.abs((await daysLeft()) - 30) < 0.01)
+  // An expired session is not revived.
+  await db.query("UPDATE sessions SET expires_at=now()-interval '1 minute'")
+  assert.equal((await fetch(base + '/api/me', { headers: { Cookie: cookie } })).status, 401)
+})

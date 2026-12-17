@@ -74,19 +74,32 @@ export function createApp(
       throw new HttpError(403, 'Project access denied')
     return rows[0].role as 'owner' | 'member'
   }
-  async function login(res: Response, userId: string) {
-    const value = token()
-    await db.query(
-      "INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '7 days')",
-      [digest(value), userId]
-    )
+  // A device stays signed in for 30 days from its last visit: opening Atlas
+  // renews the session, so only a device left unused for a month signs out.
+  const SESSION_DAYS = 30
+  const setSessionCookie = (res: Response, value: string) =>
     res.cookie('atlas_session', value, {
       httpOnly: true,
       sameSite: 'strict',
       secure: !!config.secureCookies,
-      maxAge: 7 * 86400000,
+      maxAge: SESSION_DAYS * 86400000,
       path: '/',
     })
+  async function login(res: Response, userId: string) {
+    const value = token()
+    await db.query(
+      `INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '${SESSION_DAYS} days')`,
+      [digest(value), userId]
+    )
+    setSessionCookie(res, value)
+  }
+  // Renews at most once a day, so ordinary page loads do not write to the database.
+  async function renew(res: Response, user: Identity, cookie: string | undefined) {
+    const renewed = await db.query(
+      `UPDATE sessions SET expires_at=now()+interval '${SESSION_DAYS} days' WHERE token_hash=$1 AND expires_at<now()+interval '${SESSION_DAYS - 1} days' RETURNING token_hash`,
+      [user.session]
+    )
+    if (renewed.rows.length) setSessionCookie(res, sessionCookie(cookie))
   }
   const attempts = new Map<string, { count: number; until: number }>()
   app.use(['/api/login', '/api/setup', '/api/join'], (req, _res, next) => {
@@ -164,8 +177,9 @@ export function createApp(
     res.json({ ok: true })
   })
   app.get('/api/me', async (req, res) => {
-    const { id, username } = await identity(req.headers.cookie)
-    res.json({ id, username })
+    const user = await identity(req.headers.cookie)
+    await renew(res, user, req.headers.cookie)
+    res.json({ id: user.id, username: user.username })
   })
   app.get('/api/projects', async (req, res) => {
     const user = await identity(req.headers.cookie)

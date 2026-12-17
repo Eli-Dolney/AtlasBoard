@@ -73,7 +73,7 @@ Good to know:
 
 - The header shows **Synced across devices**, and Settings lists the other devices that are online.
 - Sync needs the MacBook awake and connected. If it is off, every device keeps working and catches up later.
-- Sign-in lasts seven days. If a device says it is signed out, sign in under Shared projects again and syncing resumes; nothing is lost in between.
+- A device stays signed in for 30 days from its last visit, and opening Atlas renews it. If a device left unused for a month says it is signed out, sign in under Shared projects again and syncing resumes; nothing is lost in between.
 - **Stop syncing** keeps everything on that device and only disconnects it.
 - `scripts/shared/backup.command` now includes everyone's synced planner along with the shared projects.
 
