@@ -1,6 +1,7 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import type { Node, ReactFlowInstance } from '@reactflow/core'
-import { db, type Area, type CalendarEvent, type Doc, type Goal, type Note, type Task } from '../../lib/db'
+import { db, type Area, type BoardRecord, type CalendarEvent, type Doc, type Goal, type Note, type Task } from '../../lib/db'
+import { hashFor } from '../../lib/routes'
 import { openAtlasItem } from '../../lib/navigation'
 import { extractOutboundTitles } from '../../lib/links'
 import type { CanvasNode, NodeData } from './boardTypes'
@@ -23,6 +24,8 @@ type Props = {
   linkableDocs: Doc[]
   linkableGoals: Goal[]
   linkableAreas: Area[]
+  linkableBoards: BoardRecord[]
+  connectSelectionTo: (targetId: string, label?: string) => void
   updateSelectedData: (updates: Partial<NodeData>) => void
   findNodeByTitle: (title: string) => Node<NodeData> | undefined
   createAndLinkFromSelection: (title: string) => void
@@ -51,6 +54,8 @@ export default function BoardInspector({
   linkableDocs,
   linkableGoals,
   linkableAreas,
+  linkableBoards,
+  connectSelectionTo,
   updateSelectedData,
   findNodeByTitle,
   createAndLinkFromSelection,
@@ -230,6 +235,23 @@ export default function BoardInspector({
             <label className="mind-link-field"><span>Note</span><select value={(selectedNode.data as NodeData).linkedNoteId||''} onChange={event=>updateSelectedData({linkedNoteId:event.target.value||undefined})}><option value="">None</option>{linkableNotes.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select>{(selectedNode.data as NodeData).linkedNoteId&&<button onClick={()=>openAtlasItem('note',(selectedNode.data as NodeData).linkedNoteId!)}>Open</button>}</label>
             <label className="mind-link-field"><span>Document</span><select value={(selectedNode.data as NodeData).linkedDocId||''} onChange={event=>updateSelectedData({linkedDocId:event.target.value||undefined})}><option value="">None</option>{linkableDocs.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select>{(selectedNode.data as NodeData).linkedDocId&&<button onClick={()=>openAtlasItem('doc',(selectedNode.data as NodeData).linkedDocId!)}>Open</button>}</label>
             <label className="mind-link-field"><span>Goal</span><select value={(selectedNode.data as NodeData).linkedGoalId||''} onChange={event=>updateSelectedData({linkedGoalId:event.target.value||undefined})}><option value="">None</option>{linkableGoals.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select>{(selectedNode.data as NodeData).linkedGoalId&&<button onClick={()=>openAtlasItem('goal',(selectedNode.data as NodeData).linkedGoalId!)}>Open</button>}</label>
+            <label className="mind-link-field"><span>Mind map</span><select value={(selectedNode.data as NodeData).linkedBoardId||''} onChange={event=>updateSelectedData({linkedBoardId:event.target.value||undefined})}><option value="">None</option>{linkableBoards.filter(item=>item.id!==boardId).map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select>{(selectedNode.data as NodeData).linkedBoardId&&<button onClick={()=>{window.location.hash=hashFor('mind',(selectedNode.data as NodeData).linkedBoardId!)}}>Open</button>}</label>
+            <button
+              className="toolbar-btn mt-1 w-full justify-start"
+              title="Draws a dashed link to another node on this map"
+              onClick={() => {
+                const query = prompt('Connect to which node? Type part of its name:')?.toLowerCase().trim()
+                if (!query) return
+                const target = nodes.find(n => n.id !== selectedNode.id && String((n.data as NodeData)?.label ?? '').toLowerCase().includes(query))
+                if (!target) {
+                  alert('No node with that name on this map')
+                  return
+                }
+                connectSelectionTo(target.id)
+              }}
+            >
+              ⤳ Connect to…
+            </button>
               <div className="mt-3">
                 <div className="mb-1 font-medium">References</div>
                 <div className="mb-2">

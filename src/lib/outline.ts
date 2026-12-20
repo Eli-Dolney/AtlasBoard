@@ -7,7 +7,8 @@ export type OutlineItem = { id?: string; text: string; children: OutlineItem[] }
 // Structural view of a React Flow node; `data` is whatever the node type stores.
 type GraphNode = { id: string; position: { x: number; y: number }; type?: string; data?: unknown }
 const dataOf = (node: GraphNode) => (node.data ?? {}) as Record<string, unknown>
-type GraphEdge = { id: string; source: string; target: string }
+type GraphEdge = { id: string; source: string; target: string; data?: unknown }
+const isCrossLink = (edge: GraphEdge) => (edge.data as { kind?: string } | undefined)?.kind === 'link'
 
 // ---------- Text formats ----------
 const stripHtml = (html: string) =>
@@ -131,12 +132,13 @@ const byOrder = (nodes: Map<string, GraphNode>) => (a: string, b: string) => {
 }
 
 // Each node's tree parent is the source of its first incoming edge; any other
-// incoming edges are cross-links that outline edits leave alone.
+// incoming edges, and edges marked as links, are cross-links that outline
+// edits leave alone.
 export function treeEdges(nodes: GraphNode[], edges: GraphEdge[]) {
   const ids = new Set(nodes.map(n => n.id))
   const parentEdge = new Map<string, GraphEdge>()
   for (const edge of edges) {
-    if (!ids.has(edge.source) || !ids.has(edge.target) || edge.source === edge.target) continue
+    if (isCrossLink(edge) || !ids.has(edge.source) || !ids.has(edge.target) || edge.source === edge.target) continue
     if (!parentEdge.has(edge.target)) parentEdge.set(edge.target, edge)
   }
   return parentEdge

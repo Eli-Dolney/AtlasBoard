@@ -207,8 +207,10 @@
 
 /* React Flow customizations */
 
-.react-flow__node {
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+/* Nodes glide only while a layout is being applied; dragging stays immediate. */
+
+.board-arranging .react-flow__node {
+  transition: transform 0.35s ease;
 }
 
 .react-flow__node.selected {
@@ -326,3 +328,61 @@
 .related-maps button span{display:flex;min-width:0;flex-direction:column}
 
 .related-maps button em{white-space:nowrap;color:var(--brand-primary);font-size:11px;font-style:normal}
+
+/* Mind map nodes: quiet handles, link chips, collapsed marker */
+
+.mind-handle.react-flow__handle {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--bg-primary);
+  background: var(--text-tertiary);
+  opacity: 0;
+}
+
+.react-flow__node:hover .mind-handle,
+.react-flow__node.selected .mind-handle,
+.react-flow__handle.connecting,
+.react-flow__handle.connectionindicator.valid {
+  opacity: 1;
+}
+
+.mind-node-links { display:flex; justify-content:center; gap:4px; margin-top:6px; }
+
+.mind-node-links button { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:20px; padding:0 4px; border:1px solid var(--border-light); border-radius:6px; background:var(--bg-secondary); color:var(--text-secondary); font-size:11px; line-height:1; cursor:pointer; }
+
+.mind-node-links button:hover { border-color:var(--brand-primary); color:var(--text-primary); }
+
+.mind-node-expand { position:absolute; left:50%; bottom:-9px; transform:translateX(-50%); display:flex; align-items:center; justify-content:center; width:18px; height:18px; border:1px solid var(--border-default); border-radius:999px; background:var(--bg-primary); color:var(--text-secondary); font-size:12px; font-weight:700; line-height:1; cursor:pointer; }
+
+.mind-node-expand:hover { border-color:var(--brand-primary); color:var(--text-primary); }
+
+.mind-edge-label { position:absolute; padding:1px 6px; border:1px solid var(--border-light); border-radius:999px; background:var(--bg-primary); color:var(--text-secondary); font-size:10px; white-space:nowrap; pointer-events:none; }
+
+/* Big maps: drop per-node shadows so panning and zooming stay smooth. */
+
+.board-big .mind-node, .board-big .react-flow__node > div { filter:none !important; }
+
+.board-big .react-flow__node:hover > div { box-shadow:none; }
+
+.board-menu-group { margin:6px 0 2px; font-size:11px; font-weight:600; letter-spacing:.02em; text-transform:uppercase; color:var(--text-tertiary); }
+
+.board-menu-item { display:flex; align-items:center; gap:8px; width:100%; padding:6px 8px; border:0; border-radius:6px; background:transparent; color:var(--text-primary); font-size:13px; text-align:left; cursor:pointer; }
+
+.board-menu-item:hover { background:var(--bg-hover); }
+
+.board-menu-item small { margin-left:auto; color:var(--text-tertiary); font-size:11px; }
+
+.board-menu-item:disabled { opacity:.5; cursor:default; }
+
+.board-stats { position:absolute; left:50%; bottom:12px; z-index:40; transform:translateX(-50%); padding:4px 10px; border:1px solid var(--border-light); border-radius:999px; background:var(--bg-primary); color:var(--text-tertiary); font-size:11px; box-shadow:var(--shadow-sm); pointer-events:none; }
+
+/* Sticky notes keep dark ink on their paper colour in both themes. */
+
+.react-flow__node-note .ProseMirror, .react-flow__node-note .ProseMirror p, .react-flow__node-note .ProseMirror .wikilink { color:#1e293b; }
+
+.react-flow__node-note .ProseMirror .wikilink { background:rgba(30, 41, 59, 0.1); }
+
+/* A node is as wide as its label wants (up to the wrap width set inline), not
+   as wide as the canvas happens to have room for at that position. */
+
+.mind-node { width:max-content; }

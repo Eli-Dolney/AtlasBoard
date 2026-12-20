@@ -31,6 +31,19 @@ export interface NodeData {
   linkedNoteId?: string
   linkedDocId?: string
   linkedGoalId?: string
+  linkedProjectId?: string
+  linkedIdeaId?: string
+  // Another mind map this node opens.
+  linkedBoardId?: string
+  // Border / accent colour of the branch this node belongs to.
+  borderColor?: string
+  // 'root' paints the node in the theme's strongest contrast until a colour is picked.
+  tone?: 'root'
+  // Sibling order (kept by the outline) and the layout last used on this map (root only).
+  order?: number
+  layout?: string
+  // Checklist title.
+  title?: string
 }
 export type CanvasNode = Node<NodeData> & { selected: boolean }
 

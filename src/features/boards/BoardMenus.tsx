@@ -1,11 +1,11 @@
-import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react'
-import type { Edge, Node, ReactFlowInstance } from '@reactflow/core'
+import type { Dispatch, RefObject, SetStateAction } from 'react'
+import type { Edge, Node } from '@reactflow/core'
 import * as htmlToImage from 'html-to-image'
 import { db, type BoardTemplate } from '../../lib/db'
 import { graphToOutline, serializeMarkdown, serializeOpml } from '../../lib/outline'
 import { downloadText, safeFilename } from '../../lib/markdown'
-import { tidyLayout } from './boardLayouts'
-import type { BuiltInTemplateId } from './mindmapTemplates'
+import { LAYOUT_STYLES, type LayoutStyle } from './boardLayouts'
+import { MIND_MAP_TEMPLATES, TEMPLATE_CATEGORIES, previewTemplateGraph, type BuiltInTemplateId } from './mindmapTemplates'
 import type { BoardCanvasProps, CanvasNode, NodeData } from './boardTypes'
 
 export type MenuId = 'insert' | 'templates' | 'file' | 'edit' | 'layout' | 'help'
@@ -28,7 +28,6 @@ type Props = {
   edges: Edge[]
   setNodes: Dispatch<SetStateAction<Node<NodeData>[]>>
   setEdges: Dispatch<SetStateAction<Edge[]>>
-  rfInstance: MutableRefObject<ReactFlowInstance | null>
   selectedNode: Node<NodeData> | undefined
   createNode: (partial: Partial<Node<NodeData>> & { position: { x: number; y: number } }) => CanvasNode
   onAddNode: () => void
@@ -37,9 +36,13 @@ type Props = {
   onSelectAll: () => void
   onDeleteSelected: () => void
   onDeleteAll: () => void
-  applyRadialLayout: () => void
-  applyHierarchicalLayout: () => void
+  applyLayoutStyle: (style: LayoutStyle) => void
+  tidy: () => void
+  colorBranches: () => void
+  setCollapseDepth: (depth: number | null) => void
+  findInMap: (query: string) => void
   insertTemplate: (template: BuiltInTemplateId, replace?: boolean) => void
+  buildFromWorkspace: () => Promise<void>
   templates: BoardTemplate[]
   refreshTemplates: () => Promise<void>
   applyTemplateReplace: (template: BoardTemplate) => Promise<void>
@@ -47,6 +50,15 @@ type Props = {
   createTasksFromBranch: () => Promise<void>
   importOutline: (file: File) => Promise<void>
   onOpenTools?: BoardCanvasProps['onOpenTools']
+}
+
+// Menus open under the button that was clicked. The position is measured in
+// window coordinates and the menu lives inside the top bar, so it is placed
+// relative to the bar and kept from running off its right edge.
+function menuPlacement(pos: { x: number; y: number }, topbar: HTMLDivElement | null) {
+  const bar = topbar?.getBoundingClientRect()
+  if (!bar) return { left: pos.x, top: pos.y }
+  return { left: Math.max(0, Math.min(pos.x - bar.left, bar.width - 320)), top: pos.y - bar.top, maxHeight: Math.max(220, window.innerHeight - pos.y - 16), overflowY: 'auto' as const }
 }
 
 // Top bar: board title, the Insert / Templates / File / Edit / Layout / Help
@@ -69,7 +81,6 @@ export default function BoardMenus({
   edges,
   setNodes,
   setEdges,
-  rfInstance,
   selectedNode,
   createNode,
   onAddNode,
@@ -78,9 +89,13 @@ export default function BoardMenus({
   onSelectAll,
   onDeleteSelected,
   onDeleteAll,
-  applyRadialLayout,
-  applyHierarchicalLayout,
+  applyLayoutStyle,
+  tidy,
+  colorBranches,
+  setCollapseDepth,
+  findInMap,
   insertTemplate,
+  buildFromWorkspace,
   templates,
   refreshTemplates,
   applyTemplateReplace,
@@ -184,23 +199,9 @@ export default function BoardMenus({
               placeholder="Search nodes..."
               value={search}
               onChange={e => setSearch(e.target.value)}
+              title="Enter jumps to the next match"
               onKeyDown={e => {
-                if (e.key === 'Enter') {
-                  const query = search.trim().toLowerCase()
-                  if (!query) return
-                  const index = nodes.findIndex(
-                    n =>
-                      typeof (n.data as NodeData)?.label === 'string' &&
-                      ((n.data as NodeData).label as string).toLowerCase().includes(query)
-                  )
-                  if (index === -1) return
-                  const node = nodes[index]
-                  setNodes(cur => cur.map(n => ({ ...n, selected: n.id === node.id })))
-                  rfInstance.current?.setCenter?.(node.position.x, node.position.y, {
-                    zoom: 1.2,
-                    duration: 500,
-                  })
-                }
+                if (e.key === 'Enter') findInMap(search)
               }}
             />
           </div>
@@ -236,7 +237,7 @@ export default function BoardMenus({
           >
             Outline
           </button>
-          <button className="toolbar-btn" onClick={() => tidyLayout(nodes, edges, setNodes)}>
+          <button className="toolbar-btn" title="Re-arrange with this map's layout" onClick={tidy}>
             Tidy
           </button>
         </div>
@@ -244,8 +245,8 @@ export default function BoardMenus({
         {/* Floating Menu Portal */}
         {openMenu && menuPos && (
           <div
-            className="board-menu fixed z-[999] min-w-[14rem] rounded-md border border-neutral-200 bg-white p-2 shadow-2xl dark:border-neutral-700 dark:bg-neutral-800"
-            style={{ left: menuPos.x, top: menuPos.y }}
+            className="board-menu absolute z-[999] min-w-[14rem] rounded-md border border-neutral-200 bg-white p-2 shadow-2xl dark:border-neutral-700 dark:bg-neutral-800"
+            style={menuPlacement(menuPos, topbarRef.current)}
           >
             {openMenu === 'insert' && (
               <div className="flex flex-col gap-2">
@@ -385,122 +386,39 @@ export default function BoardMenus({
               </div>
             )}
             {openMenu === 'templates' && (
-              <div className="flex max-h-96 flex-col gap-2 overflow-y-auto">
-                <div className="mb-2 text-sm font-medium">🎨 Professional Templates</div>
-
-                <div className="space-y-1">
-                  <div className="mb-1 text-xs font-medium text-slate-600">
-                    📚 Academic & Learning
+              <div className="flex flex-col gap-1" style={{ width: 300 }}>
+                <button
+                  className="board-menu-item"
+                  title="Builds this map from your areas, projects, tasks, notes, docs, goals and ideas"
+                  onClick={() => {
+                    setOpenMenu(null)
+                    if (nodes.length > 1 && !window.confirm(`Replace the ${nodes.length} nodes on this map with a map of your whole workspace?`)) return
+                    void buildFromWorkspace()
+                  }}
+                >
+                  <span>🧠</span> Second brain from my workspace
+                </button>
+                {TEMPLATE_CATEGORIES.map(category => (
+                  <div key={category}>
+                    <div className="board-menu-group">{category}</div>
+                    {MIND_MAP_TEMPLATES.filter(template => template.category === category).map(template => (
+                      <button
+                        key={template.id}
+                        className="board-menu-item"
+                        title={template.description}
+                        onClick={() => {
+                          setOpenMenu(null)
+                          insertTemplate(template.id)
+                        }}
+                      >
+                        <span>{template.icon}</span> {template.name}
+                        <small>{previewTemplateGraph(template.id)?.nodes.length.toLocaleString()}</small>
+                      </button>
+                    ))}
                   </div>
-                  <button
-                    className="toolbar-btn w-full justify-start text-sm"
-                    onClick={() => {
-                      setOpenMenu(null)
-                      insertTemplate('school-organized')
-                    }}
-                  >
-                    🎓 Academic Hub
-                  </button>
-                  <button
-                    className="toolbar-btn w-full justify-start text-sm"
-                    onClick={() => {
-                      setOpenMenu(null)
-                      insertTemplate('knowledge-base')
-                    }}
-                  >
-                    🧠 Knowledge Base
-                  </button>
-                </div>
+                ))}
 
-                <div className="space-y-1">
-                  <div className="mb-1 text-xs font-medium text-slate-600">
-                    💼 Business & Strategy
-                  </div>
-                  <button
-                    className="toolbar-btn w-full justify-start text-sm"
-                    onClick={() => {
-                      setOpenMenu(null)
-                      insertTemplate('business-structured')
-                    }}
-                  >
-                    🏢 Business Framework
-                  </button>
-                  <button
-                    className="toolbar-btn w-full justify-start text-sm"
-                    onClick={() => {
-                      setOpenMenu(null)
-                      insertTemplate('swot-analysis')
-                    }}
-                  >
-                    🔍 SWOT Analysis
-                  </button>
-                  <button
-                    className="toolbar-btn w-full justify-start text-sm"
-                    onClick={() => {
-                      setOpenMenu(null)
-                      insertTemplate('decision-tree')
-                    }}
-                  >
-                    🌳 Decision Framework
-                  </button>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="mb-1 text-xs font-medium text-slate-600">
-                    🚀 Project & Productivity
-                  </div>
-                  <button
-                    className="toolbar-btn w-full justify-start text-sm"
-                    onClick={() => {
-                      setOpenMenu(null)
-                      insertTemplate('project-management')
-                    }}
-                  >
-                    📋 Project Hub
-                  </button>
-                  <button
-                    className="toolbar-btn w-full justify-start text-sm"
-                    onClick={() => {
-                      setOpenMenu(null)
-                      insertTemplate('personal-productivity')
-                    }}
-                  >
-                    ⚡ Life Organization
-                  </button>
-                  <button
-                    className="toolbar-btn w-full justify-start text-sm"
-                    onClick={() => {
-                      setOpenMenu(null)
-                      insertTemplate('goal-planning')
-                    }}
-                  >
-                    🎯 Goal Achievement
-                  </button>
-                  <button
-                    className="toolbar-btn w-full justify-start text-sm"
-                    onClick={() => {
-                      setOpenMenu(null)
-                      insertTemplate('timeline')
-                    }}
-                  >
-                    📅 Timeline Planning
-                  </button>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="mb-1 text-xs font-medium text-slate-600">🌟 General Purpose</div>
-                  <button
-                    className="toolbar-btn w-full justify-start text-sm"
-                    onClick={() => {
-                      setOpenMenu(null)
-                      insertTemplate('mind-map-starter')
-                    }}
-                  >
-                    🗺️ Mind Map Starter
-                  </button>
-                </div>
-
-                <div className="toolbar-sep" />
+                <div className="toolbar-sep" style={{ width: '100%', height: 1, margin: '6px 0' }} />
 
                 <div className="space-y-1">
                   <div className="mb-1 text-xs font-medium text-slate-600">💾 Your Templates</div>
@@ -686,24 +604,33 @@ export default function BoardMenus({
               </div>
             )}
             {openMenu === 'layout' && (
-              <div className="flex flex-col gap-2">
-                <button
-                  className="toolbar-btn w-full justify-start"
-                  onClick={() => {
-                    setOpenMenu(null)
-                    applyRadialLayout()
-                  }}
-                >
-                  Radial
+              <div className="flex flex-col gap-1" style={{ width: 250 }}>
+                <div className="board-menu-group">Arrange</div>
+                {LAYOUT_STYLES.map(style => (
+                  <button
+                    key={style.id}
+                    className="board-menu-item"
+                    title={style.hint}
+                    onClick={() => {
+                      setOpenMenu(null)
+                      applyLayoutStyle(style.id)
+                    }}
+                  >
+                    {style.label}
+                  </button>
+                ))}
+                <div className="board-menu-group">Branches</div>
+                <button className="board-menu-item" title="Give every main branch its own colour" onClick={() => { setOpenMenu(null); colorBranches() }}>
+                  Colour by branch
                 </button>
-                <button
-                  className="toolbar-btn w-full justify-start"
-                  onClick={() => {
-                    setOpenMenu(null)
-                    applyHierarchicalLayout()
-                  }}
-                >
-                  Hierarchical
+                <button className="board-menu-item" onClick={() => { setOpenMenu(null); setCollapseDepth(1) }}>
+                  Collapse to main branches
+                </button>
+                <button className="board-menu-item" onClick={() => { setOpenMenu(null); setCollapseDepth(2) }}>
+                  Collapse to two levels
+                </button>
+                <button className="board-menu-item" onClick={() => { setOpenMenu(null); setCollapseDepth(null) }}>
+                  Expand all
                 </button>
               </div>
             )}
@@ -716,6 +643,8 @@ export default function BoardMenus({
                   <li>Add child: Tab</li>
                   <li>Add sibling: Enter</li>
                   <li>Delete selection: Del/Backspace</li>
+                  <li>Find a node: type in Search nodes, press Enter</li>
+                  <li>Link two ideas: select one, Connect to… in the Inspector</li>
                 </ul>
                 <div className="md:hidden">
                   <div className="mb-1 font-medium">Search</div>
@@ -726,20 +655,7 @@ export default function BoardMenus({
                     onChange={e => setSearch(e.target.value)}
                     onKeyDown={e => {
                       if (e.key === 'Enter') {
-                        const query = search.trim().toLowerCase()
-                        if (!query) return
-                        const index = nodes.findIndex(
-                          n =>
-                            typeof n.data?.label === 'string' &&
-                            n.data.label.toLowerCase().includes(query)
-                        )
-                        if (index === -1) return
-                        const node = nodes[index]
-                        setNodes(cur => cur.map(n => ({ ...n, selected: n.id === node.id })))
-                        rfInstance.current?.setCenter?.(node.position.x, node.position.y, {
-                          zoom: 1.2,
-                          duration: 500,
-                        })
+                        findInMap(search)
                         setOpenMenu(null)
                       }
                     }}

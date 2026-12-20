@@ -49,6 +49,8 @@
   .mindmaps-page .leftbar .toolbar-sep { flex-shrink:0; align-self:center; margin:0 2px; }
   .board-inspector { top:auto; bottom:64px; left:8px; right:8px; width:auto; transform:none; max-height:45vh; }
   .board-menu { left:8px !important; right:8px; min-width:0; max-height:min(60vh, calc(100vh - 140px)); overflow-y:auto; }
+  .board-menu > div { width:auto !important; }
+  .board-stats { display:none; }
 }
 
 @media (min-width:761px) {

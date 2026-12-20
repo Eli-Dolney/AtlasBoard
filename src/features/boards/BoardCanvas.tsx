@@ -30,14 +30,17 @@ import { onOpenQuickPalette } from '../../lib/events'
 import { SearchDialog } from '../../components/SearchDialog'
 import type { SearchResult } from '../../lib/search'
 import { WelcomeScreen } from '../../components/WelcomeScreen'
-import { parseCustomMindMapTemplate, resolveMindMapTemplateId, type BuiltInTemplateId } from './mindmapTemplates'
+import { MIND_MAP_TEMPLATES, WORKSPACE_MAP_TEMPLATE_ID, buildTemplateGraph, parseCustomMindMapTemplate, resolveMindMapTemplateId, type BuiltInTemplateId } from './mindmapTemplates'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { openAtlasItem } from '../../lib/navigation'
 import OutlinePanel from './OutlinePanel'
 import { graphToOutline, outlineToGraph, parseOutlineFile } from '../../lib/outline'
 import { hashFor } from '../../lib/routes'
 import { defaultAreaId } from '../../lib/lifeBootstrap'
-import { hierarchicalLayout, radialLayout } from './boardLayouts'
+import { buildForest, isCrossLink, layoutGraph, nodeSize, rememberedLayout, type LayoutStyle } from './boardLayouts'
+import { colorByBranch, crossLinkEdge, flowFor, toBranchEdges } from './mapBuilder'
+import { buildWorkspaceMap, loadWorkspaceSnapshot } from './workspaceMap'
+import MindEdge from './MindEdge'
 import type { BoardCanvasProps, CanvasNode, NodeData } from './boardTypes'
 import { useBoardDocument } from './useBoardDocument'
 import { useBoardHistory } from './useBoardHistory'
@@ -55,7 +58,13 @@ const nodeTypes = {
   matrix: MatrixNode,
 }
 
-const edgeTypes = { labeled: LabeledEdge }
+const edgeTypes = { labeled: LabeledEdge, mind: MindEdge }
+
+// Above this many nodes the canvas only mounts what is on screen and drops
+// per-node shadows and layout animation.
+const BIG_MAP = 250
+const minimapColor = (node: Node) => (node.data as NodeData)?.borderColor ?? ((node.data as NodeData)?.color && (node.data as NodeData).color !== '#ffffff' ? (node.data as NodeData).color! : '#a1a1aa')
+const uid = (prefix: string) => `${prefix}${Date.now().toString(36)}_${Math.round(Math.random() * 1e6).toString(36)}`
 
 export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, areaId: areaIdProp, onOpenTools, focusNodeId, templateId, onHashConsumed }) => {
   const areaId = areaIdProp ?? defaultAreaId(workspaceId)
@@ -119,6 +128,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
   const linkableNotes=useLiveQuery(()=>db.notes.where('workspaceId').equals(workspaceId).toArray(),[workspaceId],[])
   const linkableDocs=useLiveQuery(()=>db.docs.where('workspaceId').equals(workspaceId).toArray(),[workspaceId],[])
   const linkableGoals=useLiveQuery(()=>db.goals.where('workspaceId').equals(workspaceId).toArray(),[workspaceId],[])
+  const linkableBoards=useLiveQuery(()=>db.boards.where('workspaceId').equals(workspaceId).toArray(),[workspaceId],[])
   const linkableAreas=useLiveQuery(()=>db.areas.where('workspaceId').equals(workspaceId).sortBy('sort'),[workspaceId],[])
   const updateSelectedData=useCallback((updates:Partial<NodeData>)=>{if(!selectedNode)return;setNodes(current=>current.map(node=>node.id===selectedNode.id?{...node,data:{...node.data,...updates}}:node))},[selectedNode,setNodes])
 
@@ -133,71 +143,78 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
     [nodes]
   )
 
+  // A new branch edge in the parent's colour.
+  const branchEdgeFrom = useCallback(
+    (parent: Node<NodeData>, targetId: string): Edge => {
+      const incoming = edgesRef.current.find(e => !isCrossLink(e) && e.target === parent.id)
+      const stroke = parent.data?.borderColor ?? (incoming?.style?.stroke as string | undefined)
+      const flow = (incoming?.data as { flow?: 'h' | 'v' } | undefined)?.flow ?? flowFor(parent.data?.layout)
+      return { id: uid('e'), source: parent.id, target: targetId, type: 'mind', ...(flow ? { data: { flow } } : {}), ...(stroke ? { style: { stroke, strokeWidth: 1.6 } } : {}) }
+    },
+    [edgesRef]
+  )
+
+  // Where a new child should appear: under the parent's last child, or beside
+  // the parent on the side that faces away from its own parent.
+  const childSlot = useCallback(
+    (parent: Node<NodeData>) => {
+      const byId = new Map(nodesRef.current.map(n => [n.id, n]))
+      const kids = edgesRef.current
+        .filter(e => !isCrossLink(e) && e.source === parent.id)
+        .map(e => byId.get(String(e.target)))
+        .filter((n): n is Node => !!n)
+      if (kids.length) {
+        const last = kids.reduce((a, b) => (b.position.y > a.position.y ? b : a))
+        return { x: last.position.x, y: last.position.y + nodeSize(last).h + 16 }
+      }
+      const incoming = edgesRef.current.find(e => !isCrossLink(e) && e.target === parent.id)
+      const grand = incoming ? byId.get(String(incoming.source)) : undefined
+      const leftward = !!grand && grand.position.x > parent.position.x
+      return { x: leftward ? parent.position.x - 64 - 150 : parent.position.x + nodeSize(parent).w + 64, y: parent.position.y }
+    },
+    [edgesRef, nodesRef]
+  )
+
+  const childData = (parent: Node<NodeData>): NodeData => (parent.data?.borderColor ? { borderColor: parent.data.borderColor, color: '#ffffff' } : {})
+
   const createAndLinkFromSelection = useCallback(
     (title: string) => {
       if (!selectedNode) return
-      const newNode = createNode({
-        position: { x: selectedNode.position.x + 200, y: selectedNode.position.y + 120 },
-        data: { label: title, editing: false },
-      })
-      const newEdge: Edge = {
-        id: `e_${Date.now()}`,
-        source: selectedNode.id,
-        target: newNode.id,
-        type: 'smoothstep',
-      }
+      const newNode = createNode({ position: childSlot(selectedNode), data: { ...childData(selectedNode), label: title, editing: false } })
       setNodes(cur => [...cur.map(n => ({ ...n, selected: n.id === newNode.id })), newNode])
-      setEdges(cur => cur.concat(newEdge))
-      rfInstance.current?.setCenter?.(newNode.position.x, newNode.position.y, {
-        zoom: 1.1,
-        duration: 500,
-      })
+      setEdges(cur => cur.concat(branchEdgeFrom(selectedNode, newNode.id)))
+      rfInstance.current?.setCenter?.(newNode.position.x, newNode.position.y, { zoom: 1.1, duration: 500 })
     },
-    [createNode, selectedNode, setEdges, setNodes]
+    [branchEdgeFrom, childSlot, createNode, selectedNode, setEdges, setNodes]
   )
 
   const onAddChild = useCallback(() => {
     if (!selectedNode) return
-    const offsetX = 200
-    const offsetY = 120
-    const newNode = createNode({
-      position: {
-        x: (selectedNode.position?.x ?? 0) + offsetX,
-        y: (selectedNode.position?.y ?? 0) + offsetY,
-      },
-    })
-    const newEdge: Edge = {
-      id: `e${edges.length + 1}`,
-      source: selectedNode.id,
-      target: newNode.id,
-      type: 'smoothstep',
-    }
-    setNodes(cur => [...cur.map(n => ({ ...n, selected: false })), newNode])
-    setEdges(cur => cur.concat(newEdge))
-  }, [createNode, edges.length, selectedNode, setEdges, setNodes])
-
-  const findIncomingEdge = useCallback(() => {
-    if (!selectedNode) return undefined
-    return edges.find(e => e.target === selectedNode.id)
-  }, [edges, selectedNode])
+    const newNode = createNode({ position: childSlot(selectedNode), data: { ...childData(selectedNode), label: 'New Node', editing: true } })
+    setNodes(cur => [...cur.map(n => (n.id === selectedNode.id ? { ...n, selected: false, data: { ...n.data, collapsed: false } } : { ...n, selected: false })), newNode])
+    setEdges(cur => cur.concat(branchEdgeFrom(selectedNode, newNode.id)))
+  }, [branchEdgeFrom, childSlot, createNode, selectedNode, setEdges, setNodes])
 
   const onAddSibling = useCallback(() => {
     if (!selectedNode) return
-    const incoming = findIncomingEdge()
-      const newNode: Node = createNode({
-      position: { x: selectedNode.position.x + 220, y: selectedNode.position.y },
+    const incoming = edgesRef.current.find(e => !isCrossLink(e) && e.target === selectedNode.id)
+    const parent = incoming ? nodesRef.current.find(n => n.id === incoming.source) : undefined
+    const newNode: Node = createNode({
+      position: parent ? childSlot(parent) : { x: selectedNode.position.x, y: selectedNode.position.y + nodeSize(selectedNode).h + 24 },
+      data: { ...(parent ? childData(parent) : {}), label: 'New Node', editing: true },
     })
     setNodes(cur => [...cur.map(n => ({ ...n, selected: false })), newNode])
-    if (incoming) {
-      const newEdge: Edge = {
-        id: `e${edges.length + 1}`,
-        source: incoming.source,
-        target: newNode.id,
-        type: 'smoothstep',
-      }
-      setEdges(cur => cur.concat(newEdge))
-    }
-  }, [createNode, edges.length, findIncomingEdge, selectedNode, setEdges, setNodes])
+    if (parent) setEdges(cur => cur.concat(branchEdgeFrom(parent, newNode.id)))
+  }, [branchEdgeFrom, childSlot, createNode, edgesRef, nodesRef, selectedNode, setEdges, setNodes])
+
+  // A dashed cross-link from the selected node to another one.
+  const connectSelectionTo = useCallback(
+    (targetId: string, label = '') => {
+      if (!selectedNode || targetId === selectedNode.id) return
+      setEdges(cur => cur.concat(crossLinkEdge(uid('x'), selectedNode.id, targetId, label)))
+    },
+    [selectedNode, setEdges]
+  )
 
   const handleSearchResult = useCallback((result: SearchResult) => {
     if ((result.type === 'board' || result.type === 'node') && result.boardId) {
@@ -222,16 +239,10 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
         data,
         position: { x: selectedNode.position.x + offsetX, y: selectedNode.position.y + offsetY },
       })
-      const newEdge: Edge = {
-        id: `e${edges.length + 1}`,
-        source: selectedNode.id,
-        target: newNode.id,
-        type: 'smoothstep',
-      }
       setNodes(cur => [...cur.map(n => ({ ...n, selected: false })), newNode])
-      setEdges(cur => cur.concat(newEdge))
+      setEdges(cur => cur.concat(branchEdgeFrom(selectedNode, newNode.id)))
     },
-    [createNode, edges.length, selectedNode, setEdges, setNodes]
+    [branchEdgeFrom, createNode, selectedNode, setEdges, setNodes]
   )
 
   // Save current board as a reusable template
@@ -322,17 +333,52 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
   }, [onAddChild, onAddSibling, onDeleteSelected, onSelectAll, redo, showSearch, undo])
 
   const rfInstance = useRef<ReactFlowInstance | null>(null)
-  const focusNodeById=useCallback((nodeId:string)=>{
-    const target=nodesRef.current.find(node=>node.id===nodeId)
-    if(!target)return false
-    setNodes(current=>current.map(node=>({...node,selected:node.id===nodeId})))
-    rfInstance.current?.setCenter(target.position.x+80,target.position.y+40,{zoom:1.2,duration:500})
-    return true
-  },[nodesRef, setNodes])
+  const canvasRef = useRef<HTMLDivElement | null>(null)
+  // Selects a node, opens any collapsed branch hiding it, and centres it.
+  const focusNodeById = useCallback(
+    (nodeId: string) => {
+      const target = nodesRef.current.find(node => node.id === nodeId)
+      if (!target) return false
+      const forest = buildForest(nodesRef.current, edgesRef.current)
+      const ancestors = new Set<string>()
+      for (let id = forest.parent.get(nodeId); id; id = forest.parent.get(id)) ancestors.add(id)
+      setNodes(current =>
+        current.map(node => {
+          const open = ancestors.has(node.id) && node.data?.collapsed
+          const selected = node.id === nodeId
+          return open || node.selected !== selected ? { ...node, selected, data: open ? { ...node.data, collapsed: false } : node.data } : node
+        })
+      )
+      // Zoom so the node takes about a third of the canvas: hubs of big maps are far larger than leaves.
+      const size = nodeSize(target)
+      const room = canvasRef.current?.clientWidth ?? 1000
+      rfInstance.current?.setCenter(target.position.x + size.w / 2, target.position.y + size.h / 2, { zoom: Math.min(1.2, (room * 0.34) / size.w), duration: 500 })
+      return true
+    },
+    [edgesRef, nodesRef, setNodes]
+  )
+  // The topbar search: Enter jumps to the next node whose text matches.
+  const findCursor = useRef({ query: '', index: -1 })
+  const findInMap = useCallback(
+    (raw: string) => {
+      const query = raw.trim().toLowerCase()
+      if (!query) return
+      const matches = nodesRef.current.filter(n => `${n.data?.label ?? ''} ${n.data?.text ?? ''} ${n.data?.title ?? ''}`.toLowerCase().includes(query))
+      if (!matches.length) return
+      const index = findCursor.current.query === query ? (findCursor.current.index + 1) % matches.length : 0
+      findCursor.current = { query, index }
+      focusNodeById(matches[index].id)
+    },
+    [focusNodeById, nodesRef]
+  )
   // "#/mind/<board>/node/<id>": centre that node once the board has loaded.
+  // Waits a moment so it lands after the canvas's own fit-to-view on opening.
   useEffect(() => {
     if (!loaded || !focusNodeId) return
-    if (focusNodeById(focusNodeId)) onHashConsumed?.()
+    const timer = window.setTimeout(() => {
+      if (focusNodeById(focusNodeId)) onHashConsumed?.()
+    }, 350)
+    return () => window.clearTimeout(timer)
   }, [focusNodeId, focusNodeById, loaded, onHashConsumed])
   const [showMinimap, setShowMinimap] = useState(true)
   const [showUI, setShowUI] = useState(true)
@@ -419,754 +465,174 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  const [arranging, setArranging] = useState(false)
+  const fitSoon = useCallback((animate = true) => {
+    window.setTimeout(() => rfInstance.current?.fitView({ padding: 0.12, duration: animate && nodesRef.current.length <= BIG_MAP ? 450 : 0 }), 80)
+  }, [nodesRef])
+
+  // Adds a built-in template next to what is already on the map, or replaces the map with it.
   const insertTemplate = useCallback(
     (template: BuiltInTemplateId, replace = false) => {
-      const templates = {
-        'school-organized': {
-          name: 'Academic Hub',
-          structure: {
-            root: 'Academic Success',
-            sections: [
-              {
-                title: '📚 Courses',
-                children: ['Current Semester', 'Prerequisites', 'Electives', 'Study Materials'],
-              },
-              {
-                title: '📝 Assignments',
-                children: ['Weekly Tasks', 'Term Papers', 'Group Projects', 'Lab Reports'],
-              },
-              {
-                title: '📅 Schedule',
-                children: ['Class Timetable', 'Study Blocks', 'Office Hours', 'Deadlines'],
-              },
-              {
-                title: '🎯 Goals',
-                children: ['Grade Targets', 'Skill Development', 'Extracurriculars', 'Career Prep'],
-              },
-              {
-                title: '📖 Resources',
-                children: ['Textbooks', 'Online Libraries', 'Study Groups', 'Tutoring'],
-              },
-            ],
-          },
-        },
-        'business-structured': {
-          name: 'Business Framework',
-          structure: {
-            root: 'Business Strategy',
-            sections: [
-              {
-                title: '🎯 Vision & Mission',
-                children: ['Core Values', 'Strategic Goals', 'Brand Identity', 'Market Position'],
-              },
-              {
-                title: '📊 Operations',
-                children: ['Process Mapping', 'Quality Control', 'Supply Chain', 'Risk Management'],
-              },
-              {
-                title: '💰 Finance',
-                children: [
-                  'Budget Planning',
-                  'Revenue Streams',
-                  'Cost Analysis',
-                  'Investment Strategy',
-                ],
-              },
-              {
-                title: '👥 Team',
-                children: [
-                  'Organizational Chart',
-                  'Skill Gaps',
-                  'Training Programs',
-                  'Culture Building',
-                ],
-              },
-              {
-                title: '📈 Growth',
-                children: [
-                  'Market Expansion',
-                  'Product Development',
-                  'Partnerships',
-                  'Competitive Analysis',
-                ],
-              },
-            ],
-          },
-        },
-        'project-management': {
-          name: 'Project Hub',
-          structure: {
-            root: 'Project Management',
-            sections: [
-              {
-                title: '📋 Planning',
-                children: ['Scope Definition', 'Requirements', 'Timeline', 'Milestones'],
-              },
-              {
-                title: '👥 Team',
-                children: [
-                  'Roles & Responsibilities',
-                  'Communication Plan',
-                  'Stakeholder Map',
-                  'Resource Allocation',
-                ],
-              },
-              {
-                title: '⚡ Execution',
-                children: [
-                  'Task Breakdown',
-                  'Dependencies',
-                  'Progress Tracking',
-                  'Quality Assurance',
-                ],
-              },
-              {
-                title: '📊 Monitoring',
-                children: [
-                  'Status Reports',
-                  'Risk Register',
-                  'Budget Tracking',
-                  'Performance Metrics',
-                ],
-              },
-              {
-                title: '🔄 Review',
-                children: ['Lessons Learned', 'Retrospectives', 'Success Metrics', 'Next Steps'],
-              },
-            ],
-          },
-        },
-        'knowledge-base': {
-          name: 'Knowledge Hub',
-          structure: {
-            root: 'Knowledge Management',
-            sections: [
-              {
-                title: '📚 Learning',
-                children: ['Topics of Interest', 'Books to Read', 'Courses', 'Skill Development'],
-              },
-              {
-                title: '💡 Ideas',
-                children: [
-                  'Brainstorming',
-                  'Innovation Pipeline',
-                  'Problem Solving',
-                  'Creative Projects',
-                ],
-              },
-              {
-                title: '🔗 Connections',
-                children: ['Related Concepts', 'Cross-references', 'Applications', 'Implications'],
-              },
-              {
-                title: '📝 Notes',
-                children: [
-                  'Meeting Notes',
-                  'Research Findings',
-                  'Personal Insights',
-                  'Quick References',
-                ],
-              },
-              {
-                title: '🌟 Insights',
-                children: ['Key Takeaways', 'Best Practices', 'Lessons Learned', 'Action Items'],
-              },
-            ],
-          },
-        },
-        'personal-productivity': {
-          name: 'Life Organization',
-          structure: {
-            root: 'Personal Productivity',
-            sections: [
-              {
-                title: '🎯 Goals',
-                children: [
-                  'Short-term Goals',
-                  'Long-term Vision',
-                  'Quarterly Objectives',
-                  'Personal Mission',
-                ],
-              },
-              {
-                title: '📅 Time Management',
-                children: ['Daily Routines', 'Weekly Planning', 'Time Blocking', 'Priority Matrix'],
-              },
-              {
-                title: '🏠 Life Areas',
-                children: ['Health & Fitness', 'Relationships', 'Career', 'Personal Growth'],
-              },
-              {
-                title: '💼 Work-Life',
-                children: [
-                  'Professional Development',
-                  'Work Projects',
-                  'Skill Building',
-                  'Network Building',
-                ],
-              },
-              {
-                title: '🎨 Hobbies',
-                children: [
-                  'Creative Projects',
-                  'Learning Activities',
-                  'Travel Plans',
-                  'Personal Interests',
-                ],
-              },
-            ],
-          },
-        },
-        'decision-tree': {
-          name: 'Decision Framework',
-          structure: {
-            root: 'Decision Making',
-            sections: [
-              {
-                title: '🔍 Analysis',
-                children: [
-                  'Problem Statement',
-                  'Gather Information',
-                  'Identify Options',
-                  'Evaluate Criteria',
-                ],
-              },
-              {
-                title: '⚖️ Evaluation',
-                children: [
-                  'Pros & Cons',
-                  'Risk Assessment',
-                  'Impact Analysis',
-                  'Stakeholder Views',
-                ],
-              },
-              {
-                title: '✅ Decision',
-                children: [
-                  'Recommended Choice',
-                  'Rationale',
-                  'Implementation Plan',
-                  'Contingency Plans',
-                ],
-              },
-              {
-                title: '📊 Monitoring',
-                children: [
-                  'Success Metrics',
-                  'Progress Tracking',
-                  'Review Points',
-                  'Adjustment Triggers',
-                ],
-              },
-            ],
-          },
-        },
-        timeline: {
-          name: 'Timeline Planning',
-          structure: {
-            root: 'Timeline Management',
-            sections: [
-              {
-                title: '🎯 Goals',
-                children: [
-                  'Vision Statement',
-                  'Long-term Objectives',
-                  'Success Criteria',
-                  'Milestone Definition',
-                ],
-              },
-              {
-                title: '📅 Phases',
-                children: [
-                  'Planning Phase',
-                  'Execution Phase',
-                  'Monitoring Phase',
-                  'Completion Phase',
-                ],
-              },
-              {
-                title: '⏰ Milestones',
-                children: [
-                  'Key Deliverables',
-                  'Review Points',
-                  'Decision Gates',
-                  'Celebration Points',
-                ],
-              },
-              {
-                title: '📈 Progress',
-                children: [
-                  'Weekly Check-ins',
-                  'Monthly Reviews',
-                  'Quarterly Assessments',
-                  'Annual Planning',
-                ],
-              },
-            ],
-          },
-        },
-        'swot-analysis': {
-          name: 'SWOT Analysis',
-          structure: {
-            root: 'Strategic Analysis',
-            sections: [
-              {
-                title: '💪 Strengths',
-                children: [
-                  'Core Competencies',
-                  'Unique Advantages',
-                  'Internal Resources',
-                  'Market Position',
-                ],
-              },
-              {
-                title: '🔍 Weaknesses',
-                children: [
-                  'Areas for Improvement',
-                  'Resource Gaps',
-                  'Process Issues',
-                  'Competitive Disadvantages',
-                ],
-              },
-              {
-                title: '🚀 Opportunities',
-                children: [
-                  'Market Trends',
-                  'Partnership Potential',
-                  'Technology Advances',
-                  'Expansion Possibilities',
-                ],
-              },
-              {
-                title: '⚠️ Threats',
-                children: [
-                  'Competitive Risks',
-                  'Market Changes',
-                  'Regulatory Issues',
-                  'Economic Factors',
-                ],
-              },
-            ],
-          },
-        },
-        'mind-map-starter': {
-          name: 'Mind Map Starter',
-          structure: {
-            root: 'Central Topic',
-            sections: [
-              {
-                title: '🌟 Key Concepts',
-                children: ['Main Ideas', 'Core Principles', 'Important Facts', 'Key Questions'],
-              },
-              {
-                title: '🔗 Connections',
-                children: [
-                  'Related Topics',
-                  'Associated Ideas',
-                  'Cross-references',
-                  'Applications',
-                ],
-              },
-              {
-                title: '📝 Details',
-                children: ['Supporting Information', 'Examples', 'Evidence', 'Explanations'],
-              },
-              {
-                title: '🤔 Reflections',
-                children: [
-                  'Personal Thoughts',
-                  'Questions to Explore',
-                  'Areas for Research',
-                  'Action Items',
-                ],
-              },
-            ],
-          },
-        },
-        'goal-planning': {
-          name: 'Goal Achievement',
-          structure: {
-            root: 'Goal Setting',
-            sections: [
-              {
-                title: '🎯 Vision',
-                children: [
-                  'Long-term Goals',
-                  'Life Vision',
-                  'Ultimate Objectives',
-                  'Dream Outcomes',
-                ],
-              },
-              {
-                title: '📋 Strategy',
-                children: [
-                  'Action Plans',
-                  'Resource Requirements',
-                  'Timeline Planning',
-                  'Milestone Setting',
-                ],
-              },
-              {
-                title: '💪 Motivation',
-                children: [
-                  'Why Important',
-                  'Personal Drivers',
-                  'Inspiration Sources',
-                  'Accountability Partners',
-                ],
-              },
-              {
-                title: '📊 Tracking',
-                children: [
-                  'Progress Metrics',
-                  'Check-in Schedule',
-                  'Adjustment Points',
-                  'Success Indicators',
-                ],
-              },
-            ],
-          },
-        },
-        // ADHD-Friendly Life Organization Templates
-        'life-dashboard': {
-          name: 'Life Dashboard',
-          structure: {
-            root: '🏠 My Life',
-            sections: [
-              {
-                title: '💼 Work',
-                children: ['Current Projects', 'Meetings', 'Deadlines', 'People'],
-              },
-              {
-                title: '📚 School',
-                children: ['Classes', 'Homework', 'Exams', 'Study Notes'],
-              },
-              {
-                title: '👨‍👩‍👧 Family',
-                children: ['Kids Activities', 'Family Events', 'Home Tasks', 'Quality Time'],
-              },
-              {
-                title: '🎬 YouTube',
-                children: ['Video Ideas', 'In Production', 'Upload Schedule', 'Analytics'],
-              },
-              {
-                title: '🌟 Personal',
-                children: ['Health', 'Hobbies', 'Learning', 'Relaxation'],
-              },
-              {
-                title: '💡 Ideas',
-                children: ['Brain Dump', 'Someday/Maybe', 'To Research', 'Inspiration'],
-              },
-            ],
-          },
-        },
-        'brain-dump': {
-          name: 'Brain Dump',
-          structure: {
-            root: '🧠 Brain Dump',
-            sections: [
-              {
-                title: '🔴 Urgent',
-                children: ['Do Today', 'Overdue', 'Blocking Others', 'Stressing Me'],
-              },
-              {
-                title: '🟡 This Week',
-                children: ['Must Do', 'Should Do', 'Want to Do', 'Waiting For'],
-              },
-              {
-                title: '🟢 Later',
-                children: ['Next Week', 'This Month', 'Someday', 'Maybe Never'],
-              },
-              {
-                title: '💭 Random Thoughts',
-                children: ['Ideas', 'Worries', 'Questions', 'Notes to Self'],
-              },
-            ],
-          },
-        },
-        'weekly-focus': {
-          name: 'Weekly Focus',
-          structure: {
-            root: '📆 This Week',
-            sections: [
-              {
-                title: '🎯 Top 3 Priorities',
-                children: ['Priority 1', 'Priority 2', 'Priority 3'],
-              },
-              {
-                title: '📅 Monday-Wednesday',
-                children: ['Morning Focus', 'Afternoon Tasks', 'Evening Wind-down'],
-              },
-              {
-                title: '📅 Thursday-Friday',
-                children: ['Morning Focus', 'Afternoon Tasks', 'Wrap Up Week'],
-              },
-              {
-                title: '🏖️ Weekend',
-                children: ['Family Time', 'Personal Projects', 'Rest & Recharge'],
-              },
-            ],
-          },
-        },
-        'youtube-content': {
-          name: 'YouTube Content',
-          structure: {
-            root: '🎬 YouTube',
-            sections: [
-              {
-                title: '💡 Ideas Backlog',
-                children: ['Video Ideas', 'Trending Topics', 'Audience Requests', 'Collaborations'],
-              },
-              {
-                title: '🎥 In Production',
-                children: ['Scripting', 'Filming', 'Editing', 'Thumbnails'],
-              },
-              {
-                title: '📤 Ready to Upload',
-                children: ['Final Review', 'SEO & Tags', 'Schedule', 'Promotion'],
-              },
-              {
-                title: '📊 Published',
-                children: ['This Week', 'This Month', 'Top Performers', 'Needs Improvement'],
-              },
-              {
-                title: '📈 Growth',
-                children: ['Analytics Review', 'Subscriber Goals', 'Revenue', 'Community'],
-              },
-            ],
-          },
-        },
-      }
-
-      const templateData = templates[template]
-      if (!templateData) return
-      if(replace)setTitle(templateData.name)
-
-      const { root, sections } = templateData.structure
-      const created: Node[] = []
-      const createdEdges: Edge[] = []
-
-      // Create root node with better styling
-      const rootNode = createNode({
-        position: { x: 0, y: 0 },
-        data: {
-          label: root,
-          editing: false,
-          fontSize: 20,
-          color: '#f0f9ff',
-          shape: 'rounded',
-        },
-        selected: false,
-      })
-      created.push(rootNode)
-
-      // Layout sections in a grid with better spacing
-      const sectionsPerRow = 3
-      const sectionSpacing = 600 // Increased from 350
-      const childSpacing = 150 // Increased from 100
-      const childOffsetX = 400 // Increased from 300
-
-      sections.forEach((section, sectionIndex) => {
-        const row = Math.floor(sectionIndex / sectionsPerRow)
-        const col = sectionIndex % sectionsPerRow
-
-        const sectionX = (col - 1) * sectionSpacing
-        const sectionY = (row - 0.5) * sectionSpacing
-
-        const sectionNode = createNode({
-          position: { x: sectionX, y: sectionY },
-          data: {
-            label: section.title,
-            editing: false,
-            fontSize: 16,
-            color: '#fef3c7',
-            shape: 'rounded',
-          },
-          selected: false,
-        })
-        created.push(sectionNode)
-        createdEdges.push({
-          id: `edge_${Date.now()}_${sectionIndex}`,
-          source: rootNode.id,
-          target: sectionNode.id,
-          type: 'smoothstep',
-        })
-
-        // Add children in a column with better spacing
-        const childrenCount = section.children.length
-        const totalChildHeight = (childrenCount - 1) * childSpacing
-        const startY = sectionY - totalChildHeight / 2
-
-        section.children.forEach((child, childIndex) => {
-          const childNode = createNode({
-            position: {
-              x: sectionX + childOffsetX,
-              y: startY + childIndex * childSpacing,
-            },
-            data: {
-              label: child,
-              editing: false,
-              fontSize: 14,
-              color: '#e5e7eb',
-              shape: 'ellipse',
-            },
-            selected: false,
-          })
-          created.push(childNode)
-          createdEdges.push({
-            id: `edge_${Date.now()}_${sectionIndex}_${childIndex}`,
-            source: sectionNode.id,
-            target: childNode.id,
-            type: 'smoothstep',
-          })
-        })
-      })
-
-      setNodes(cur => replace ? created : [...cur.map(n => ({ ...n, selected: false } as Node)), ...created])
-      setEdges(cur => replace ? createdEdges : cur.concat(createdEdges))
-
-      // Auto-arrange after creation with better spacing
-      setTimeout(() => {
-        const allNodes = replace ? created : [...nodes, ...created]
-        const allEdges = replace ? createdEdges : [...edges, ...createdEdges]
-        const incoming = new Set(allEdges.map(e => String(e.target)))
-        const rootForLayout = allNodes.find(n => !incoming.has(n.id)) ?? allNodes[0]
-        if (rootForLayout) {
-          const laidOut = hierarchicalLayout(rootForLayout.id, allNodes, allEdges)
-          setNodes(cur =>
-            cur.map(n => {
-              const next = laidOut.find(x => x.id === n.id)
-              return next ? { ...n, position: next.position } : n
-            })
-          )
+      const built = buildTemplateGraph(template)
+      if (!built) return
+      if (replace) {
+        setTitle(built.name)
+        setNodes(built.nodes)
+        setEdges(built.edges)
+      } else {
+        const existing = nodesRef.current
+        let dx = 0
+        let dy = 0
+        if (existing.length) {
+          const right = Math.max(...existing.map(n => n.position.x + nodeSize(n).w))
+          const left = Math.min(...built.nodes.map(n => n.position.x))
+          const midY = (Math.min(...existing.map(n => n.position.y)) + Math.max(...existing.map(n => n.position.y + nodeSize(n).h))) / 2
+          dx = right + 320 - left
+          dy = midY
         }
-      }, 150) // Slightly longer delay for smoother animation
+        const placed = built.nodes.map(n => ({ ...n, position: { x: n.position.x + dx, y: n.position.y + dy } }))
+        setNodes(cur => [...cur.map(n => (n.selected ? { ...n, selected: false } : n)), ...placed])
+        setEdges(cur => cur.concat(built.edges))
+      }
+      fitSoon()
     },
-    [createNode, edges, nodes, setEdges, setNodes, setTitle]
+    [fitSoon, nodesRef, setEdges, setNodes, setTitle]
   )
+
+  // The second brain: this map rebuilt from everything in the workspace.
+  const buildFromWorkspace = useCallback(async () => {
+    const snapshot = await loadWorkspaceSnapshot(workspaceId, boardId)
+    const built = buildWorkspaceMap(snapshot)
+    setTitle(`${snapshot.name}: second brain`)
+    setNodes(built.nodes)
+    setEdges(built.edges)
+    fitSoon(false)
+  }, [boardId, fitSoon, setEdges, setNodes, setTitle, workspaceId])
 
   // "#/mind/<board>/template/<id>": apply the template once, after loading.
   const appliedTemplate = useRef<string | null>(null)
   useEffect(() => {
+    // Once the address no longer names a template, the same one may be asked for again.
+    if (!templateId) appliedTemplate.current = null
     if (!loaded || !templateId || appliedTemplate.current === templateId) return
     appliedTemplate.current = templateId
     void (async () => {
       const id = resolveMindMapTemplateId(templateId)
-      if (id) insertTemplate(id, true)
+      if (templateId === WORKSPACE_MAP_TEMPLATE_ID) await buildFromWorkspace()
+      else if (id) insertTemplate(id, true)
       else {
         const custom = await db.templates.get(templateId)
         if (custom) await applyTemplateReplace(custom)
       }
       onHashConsumed?.()
     })()
-  }, [applyTemplateReplace, insertTemplate, loaded, onHashConsumed, templateId])
+  }, [applyTemplateReplace, buildFromWorkspace, insertTemplate, loaded, onHashConsumed, templateId])
 
   // --- visibility helpers (focus/hoist and collapsed branches)
-  const buildChildrenMap = useCallback(() => {
+  const childrenMap = useMemo(() => {
     const map = new Map<string, string[]>()
     for (const e of edges) {
+      if (isCrossLink(e)) continue
       const src = String(e.source)
-      const tgt = String(e.target)
       if (!map.has(src)) map.set(src, [])
-      map.get(src)!.push(tgt)
+      map.get(src)!.push(String(e.target))
     }
     return map
   }, [edges])
 
   const getSubtreeIds = useCallback(
-    (rootId: string): Set<string> => {
-      const map = buildChildrenMap()
+    (rootIds: string[]): Set<string> => {
       const out = new Set<string>()
-      const q = [rootId]
-      while (q.length) {
-        const cur = q.shift() as string
+      const stack = [...rootIds]
+      while (stack.length) {
+        const cur = stack.pop() as string
         if (out.has(cur)) continue
         out.add(cur)
-        const kids = map.get(cur) ?? []
-        for (const k of kids) q.push(k)
+        for (const k of childrenMap.get(cur) ?? []) stack.push(k)
       }
       return out
     },
-    [buildChildrenMap]
+    [childrenMap]
   )
 
+  // Ids of collapsed nodes, as a string so the hidden set is only recomputed when it changes.
+  const collapsedKey = useMemo(() => nodes.filter(n => (n.data as NodeData)?.collapsed).map(n => n.id).join('|'), [nodes])
   const collapsedHiddenIds = useMemo(() => {
-    const hidden = new Set<string>()
-    for (const n of nodes) {
-      if ((n.data as NodeData)?.collapsed) {
-        const sub = getSubtreeIds(n.id)
-        sub.delete(n.id)
-        sub.forEach(id => hidden.add(id))
-      }
-    }
+    if (!collapsedKey) return new Set<string>()
+    const collapsed = collapsedKey.split('|')
+    const hidden = getSubtreeIds(collapsed.flatMap(id => childrenMap.get(id) ?? []))
+    // A collapsed node stays visible unless one of its ancestors is collapsed too.
     return hidden
-  }, [getSubtreeIds, nodes])
+  }, [childrenMap, collapsedKey, getSubtreeIds])
 
   const focusVisibleIds = useMemo(() => {
     if (!focusRootId) return null
-    return getSubtreeIds(focusRootId)
+    return getSubtreeIds([focusRootId])
   }, [focusRootId, getSubtreeIds])
 
   const viewNodes = useMemo(() => {
-    const isVisible = (id: string) => {
-      if (collapsedHiddenIds.has(id)) return false
-      if (focusVisibleIds) return focusVisibleIds.has(id)
-      return true
-    }
-    return nodes.filter(n => isVisible(n.id))
+    if (!collapsedHiddenIds.size && !focusVisibleIds) return nodes
+    return nodes.filter(n => !collapsedHiddenIds.has(n.id) && (!focusVisibleIds || focusVisibleIds.has(n.id)))
   }, [collapsedHiddenIds, focusVisibleIds, nodes])
 
-  const viewNodeIds = useMemo(() => new Set(viewNodes.map(n => n.id)), [viewNodes])
-
   const viewEdges = useMemo(() => {
-    return edges.filter(e => viewNodeIds.has(String(e.source)) && viewNodeIds.has(String(e.target)))
-  }, [edges, viewNodeIds])
+    if (viewNodes === nodes) return edges
+    const ids = new Set(viewNodes.map(n => n.id))
+    return edges.filter(e => ids.has(String(e.source)) && ids.has(String(e.target)))
+  }, [edges, nodes, viewNodes])
 
   // --- layouts
-  const applyRadialLayout = useCallback(() => {
-    const incoming = new Set(edges.map(e => String(e.target)))
-    const root = nodes.find(n => !incoming.has(n.id)) ?? nodes[0]
-    if (!root) return
-    const laidOut = radialLayout(root.id, nodes, edges)
-    setNodes(cur =>
-      cur.map(n => {
-        const next = laidOut.find(x => x.id === n.id)
-        return next ? { ...n, position: next.position } : n
-      })
-    )
-  }, [edges, nodes, setNodes])
+  // Arranges the map (or only the focused branch) and remembers the style on
+  // the root, so Tidy repeats it. Reads the latest graph from refs: safe to
+  // call right after a state update.
+  const applyLayoutStyle = useCallback(
+    (style: LayoutStyle) => {
+      const all = nodesRef.current
+      const all_edges = edgesRef.current
+      if (!all.length) return
+      const positions = layoutGraph(all, all_edges, style, focusRootId ? { rootId: focusRootId } : {})
+      const forest = buildForest(all, all_edges)
+      const roots = new Set(forest.roots.filter(id => (forest.children.get(id) ?? []).length > 0))
+      if (all.length <= BIG_MAP) {
+        setArranging(true)
+        window.setTimeout(() => setArranging(false), 500)
+      }
+      setNodes(cur =>
+        cur.map(n => {
+          const position = positions.get(n.id)
+          const isRoot = roots.has(n.id) && n.data?.layout !== style
+          if (!position && !isRoot) return n
+          return { ...n, position: position ?? n.position, data: isRoot ? { ...n.data, layout: style } : n.data }
+        })
+      )
+      setEdges(cur => toBranchEdges(cur, flowFor(style), focusRootId ? positions : undefined))
+      if (!focusRootId) fitSoon()
+    },
+    [edgesRef, fitSoon, focusRootId, nodesRef, setEdges, setNodes]
+  )
 
-  const applyHierarchicalLayout = useCallback(() => {
-    let rootId = focusRootId ?? ''
-    if (!rootId) {
-      const incoming = new Set(edges.map(e => String(e.target)))
-      rootId = nodes.find(n => !incoming.has(n.id))?.id ?? nodes[0]?.id ?? ''
-    }
-    if (!rootId) return
-    const laidOut = hierarchicalLayout(rootId, nodes, edges)
-    setNodes(cur =>
-      cur.map(n => {
-        const next = laidOut.find(x => x.id === n.id)
-        return next ? { ...n, position: next.position } : n
-      })
-    )
-  }, [edges, focusRootId, nodes, setNodes])
+  const arrangeLatest = useCallback(() => applyLayoutStyle(rememberedLayout(nodesRef.current, edgesRef.current)), [applyLayoutStyle, edgesRef, nodesRef])
 
-  // Stable arrange that reads the latest graph from refs, safe right after a state update.
-  const arrangeLatest = useCallback(() => {
-    const n = nodesRef.current
-    const e = edgesRef.current
-    const incoming = new Set(e.map(x => String(x.target)))
-    const rootId = n.find(x => !incoming.has(x.id))?.id ?? n[0]?.id
-    if (!rootId) return
-    const laidOut = hierarchicalLayout(rootId, n, e)
-    setNodes(cur =>
-      cur.map(x => {
-        const next = laidOut.find(y => y.id === x.id)
-        return next ? { ...x, position: next.position } : x
-      })
-    )
-  }, [edgesRef, nodesRef, setNodes])
+  const colorBranches = useCallback(() => {
+    const next = colorByBranch(nodesRef.current as Node<NodeData>[], edgesRef.current)
+    setNodes(next.nodes)
+    setEdges(next.edges)
+  }, [edgesRef, nodesRef, setEdges, setNodes])
+
+  // Collapses every branch at `depth` and below (null expands everything).
+  const setCollapseDepth = useCallback(
+    (depth: number | null) => {
+      const forest = buildForest(nodesRef.current, edgesRef.current)
+      setNodes(cur =>
+        cur.map(n => {
+          const hasKids = (forest.children.get(n.id) ?? []).length > 0
+          const collapsed = depth !== null && hasKids && (forest.depth.get(n.id) ?? 0) >= depth
+          return Boolean(n.data?.collapsed) === collapsed ? n : { ...n, data: { ...n.data, collapsed } }
+        })
+      )
+    },
+    [edgesRef, nodesRef, setNodes]
+  )
 
   // Outline import: appended as new top-level branches, then laid out.
   const importOutline = useCallback(
@@ -1177,7 +643,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
         const current = graphToOutline(nodesRef.current, edgesRef.current)
         const result = outlineToGraph([...current, ...parsed], { nodes: nodesRef.current, edges: edgesRef.current }, {
           makeNode: (id, text, position) => ({ id: id ?? `n${Date.now()}_${Math.round(Math.random() * 1000)}`, type: 'editable', position, data: { label: text } }),
-          makeEdge: (source, target) => ({ id: `e-${source}-${target}`, source, target, type: 'smoothstep' }),
+          makeEdge: (source, target) => ({ id: `e-${source}-${target}`, source, target, type: 'mind' }),
         })
         setNodes(result.nodes)
         setEdges(result.edges)
@@ -1190,9 +656,9 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
   )
 
   return (
-    <div className="relative" style={{ width: '100%', height: '100%' }}>
+    <div ref={canvasRef} className={`relative ${arranging ? 'board-arranging' : ''} ${nodes.length > BIG_MAP ? 'board-big' : ''}`} style={{ width: '100%', height: '100%' }}>
       <BoardMenus
-        {...{ topbarRef, showUI, title, setTitle, openMenu, setOpenMenu, menuPos, setMenuPos, search, setSearch, setShowSearch, showOutline, setShowOutline, nodes, edges, setNodes, setEdges, rfInstance, selectedNode, createNode, onAddNode, onAddChild, onAddSibling, onSelectAll, onDeleteSelected, onDeleteAll, applyRadialLayout, applyHierarchicalLayout, insertTemplate, templates, refreshTemplates, applyTemplateReplace, saveAsTemplate, createTasksFromBranch, importOutline, onOpenTools }}
+        {...{ topbarRef, showUI, title, setTitle, openMenu, setOpenMenu, menuPos, setMenuPos, search, setSearch, setShowSearch, showOutline, setShowOutline, nodes, edges, setNodes, setEdges, selectedNode, createNode, onAddNode, onAddChild, onAddSibling, onSelectAll, onDeleteSelected, onDeleteAll, applyLayoutStyle, tidy: arrangeLatest, colorBranches, setCollapseDepth, findInMap, insertTemplate, buildFromWorkspace, templates, refreshTemplates, applyTemplateReplace, saveAsTemplate, createTasksFromBranch, importOutline, onOpenTools }}
       />
 
       {/* Focus Mode Indicator */}
@@ -1224,10 +690,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
           onRename={(id, text) => setNodes(cur => cur.map(n => (n.id === id ? { ...n, data: { ...(n.data as NodeData), label: text } } : n)))}
           onArrange={arrangeLatest}
           onFocusNode={id => {
-            const node = nodesRef.current.find(n => n.id === id)
-            if (!node) return
-            setNodes(cur => cur.map(n => ({ ...n, selected: n.id === id })))
-            rfInstance.current?.setCenter?.(node.position.x, node.position.y, { zoom: 1.1, duration: 400 })
+            focusNodeById(id)
           }}
           onClose={() => setShowOutline(false)}
         />
@@ -1235,7 +698,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
 
 
       <BoardInspector
-        {...{ showUI, boardId, workspaceId, areaId, title, nodes, setNodes, selectedNode, rfInstance, focusRootId, setFocusRootId, linkableTasks, linkableEvents, linkableNotes, linkableDocs, linkableGoals, linkableAreas, updateSelectedData, findNodeByTitle, createAndLinkFromSelection, createNode, onAddNode, onDeleteSelected }}
+        {...{ showUI, boardId, workspaceId, areaId, title, nodes, setNodes, selectedNode, rfInstance, focusRootId, setFocusRootId, linkableTasks, linkableEvents, linkableNotes, linkableDocs, linkableGoals, linkableAreas, linkableBoards, updateSelectedData, findNodeByTitle, createAndLinkFromSelection, connectSelectionTo, createNode, onAddNode, onDeleteSelected }}
       />
 
       <ReactFlow
@@ -1250,12 +713,21 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
         onInit={inst => { rfInstance.current = inst }}
         snapToGrid={snapToGrid}
         snapGrid={[25, 25]}
+        minZoom={0.02}
+        maxZoom={2.5}
+        onlyRenderVisibleElements={nodes.length > BIG_MAP}
         fitView
       >
-        {showMinimap && <MiniMap />}
+        {showMinimap && <MiniMap pannable zoomable nodeColor={minimapColor} />}
         <Controls />
         <Background />
       </ReactFlow>
+
+      {showUI && nodes.length >= 25 && (
+        <div className="board-stats" data-testid="board-stats">
+          {nodes.length.toLocaleString()} nodes · {edges.length.toLocaleString()} links
+        </div>
+      )}
 
       {/* Quick Create Palette */}
       <QuickPalette
@@ -1381,81 +853,14 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
                 items: [{ id: `${Date.now()}_1`, text: 'New item', done: false }],
               }),
           },
-          // Templates - Life & ADHD Friendly
-          {
-            key: 'tpl_life_dashboard',
-            label: 'Life Dashboard',
-            icon: '🏠',
+          ...MIND_MAP_TEMPLATES.map(template => ({
+            key: `tpl_${template.id}`,
+            label: template.name,
+            icon: template.icon,
             category: 'Templates',
-            hint: 'Central hub for all life areas',
-            run: () => insertTemplate('life-dashboard'),
-          },
-          {
-            key: 'tpl_brain_dump',
-            label: 'Brain Dump',
-            icon: '🧠',
-            category: 'Templates',
-            hint: 'Get everything out of your head',
-            run: () => insertTemplate('brain-dump'),
-          },
-          {
-            key: 'tpl_weekly_focus',
-            label: 'Weekly Focus',
-            icon: '📆',
-            category: 'Templates',
-            hint: 'Plan your week simply',
-            run: () => insertTemplate('weekly-focus'),
-          },
-          {
-            key: 'tpl_productivity',
-            label: 'Life Organization',
-            icon: '⚡',
-            category: 'Templates',
-            hint: 'Personal productivity system',
-            run: () => insertTemplate('personal-productivity'),
-          },
-          // Templates - Work & School
-          {
-            key: 'tpl_academic',
-            label: 'School & Homework',
-            icon: '📚',
-            category: 'Templates',
-            hint: 'Track classes and assignments',
-            run: () => insertTemplate('school-organized'),
-          },
-          {
-            key: 'tpl_project',
-            label: 'Project Hub',
-            icon: '💼',
-            category: 'Templates',
-            hint: 'Manage project tasks',
-            run: () => insertTemplate('project-management'),
-          },
-          {
-            key: 'tpl_youtube',
-            label: 'YouTube Content',
-            icon: '🎬',
-            category: 'Templates',
-            hint: 'Plan videos and content',
-            run: () => insertTemplate('youtube-content'),
-          },
-          // Templates - Decision & Planning
-          {
-            key: 'tpl_goals',
-            label: 'Goals & Vision',
-            icon: '🎯',
-            category: 'Templates',
-            hint: 'Long-term goal planning',
-            run: () => insertTemplate('goal-planning'),
-          },
-          {
-            key: 'tpl_decision',
-            label: 'Decision Framework',
-            icon: '🌳',
-            category: 'Templates',
-            hint: 'Make better decisions',
-            run: () => insertTemplate('decision-tree'),
-          },
+            hint: template.description,
+            run: () => insertTemplate(template.id),
+          })),
           // Navigation
           {
             key: 'nav_tasks',
@@ -1497,11 +902,11 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({ boardId, workspaceId, 
               'weekly-planner': 'weekly-focus',
               'adhd-task-hub': 'brain-dump',
               'work-projects': 'project-management',
-              'meeting-notes': 'knowledge-base',
+              'meeting-notes': 'meeting-notes',
               'school-hub': 'school-organized',
               'study-notes': 'knowledge-base',
               'youtube-content': 'youtube-content',
-              'side-projects': 'project-management',
+              'side-projects': 'side-project',
               'family-life': 'life-dashboard',
               'goals-vision': 'goal-planning',
               'blank': '',

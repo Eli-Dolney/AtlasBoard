@@ -163,3 +163,37 @@
   .template-map-preview{grid-template-columns:1fr;gap:20px;padding:20px}
   .template-preview-branches:before,.template-preview-branches i{display:none}
 }
+
+/* Template gallery: real map thumbnails, branch summary, workspace-map banner */
+
+.template-thumb-frame{height:132px;margin:calc(var(--space-lg) * -1) calc(var(--space-lg) * -1) var(--space-md);padding:10px;border-bottom:1px solid var(--border-light);border-radius:var(--radius-lg) var(--radius-lg) 0 0;background:var(--bg-secondary);overflow:hidden}
+
+.template-thumb-frame.large{height:260px;margin:0 0 var(--space-md);border:1px solid var(--border-light);border-radius:var(--radius-lg)}
+
+.template-thumb{display:block;width:100%;height:100%}
+
+.template-card-footer{justify-content:space-between;align-items:center;gap:8px}
+
+.template-card-footer small{font-size:11px;color:var(--text-tertiary);white-space:nowrap}
+
+.template-feature{display:flex;align-items:center;justify-content:space-between;gap:var(--space-lg);margin-bottom:var(--space-2xl);padding:var(--space-lg);border:1px solid var(--border-default);border-radius:var(--radius-lg);background:var(--bg-primary)}
+
+.template-feature h2{margin:0 0 4px;font-size:1.05rem;font-weight:650;color:var(--text-primary)}
+
+.template-feature p{margin:0;max-width:70ch;font-size:.85rem;line-height:1.5;color:var(--text-secondary)}
+
+.template-feature .btn{flex-shrink:0}
+
+.template-preview-modal{width:min(720px,94vw)}
+
+.template-branch-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+
+.template-branch-list>div{display:flex;flex-direction:column;gap:2px;padding:7px 10px;border:1px solid var(--border-light);border-left:3px solid var(--border-default);border-radius:8px;background:var(--bg-primary);min-width:0}
+
+.template-branch-list b{font-size:12.5px;color:var(--text-primary)}
+
+.template-branch-list span{font-size:11px;line-height:1.4;color:var(--text-tertiary)}
+
+@media (max-width:640px){
+  .template-feature{flex-direction:column;align-items:flex-start}
+}

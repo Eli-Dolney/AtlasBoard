@@ -1,145 +1,112 @@
-import { useState, type CSSProperties } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type BoardTemplate } from '../../lib/db'
-
-interface Template {
-  id: string
-  name: string
-  description: string
-  icon: string
-  category: string
-  color: string
-  preview?: string
-}
-
-const templates: Template[] = [
-  // Life Organization
-  {
-    id: 'life-dashboard',
-    name: 'Life Dashboard',
-    description: 'Central hub for all areas of your life',
-    icon: '🏠',
-    category: 'Life',
-    color: '#6366f1',
-  },
-  {
-    id: 'weekly-planner',
-    name: 'Weekly Brain Dump',
-    description: 'Dump everything in your head, then organize',
-    icon: '🧠',
-    category: 'Life',
-    color: '#8b5cf6',
-  },
-  {
-    id: 'adhd-task-hub',
-    name: 'ADHD Task Hub',
-    description: 'Simplified task system with visual priorities',
-    icon: '⚡',
-    category: 'Life',
-    color: '#f59e0b',
-  },
-  {
-    id: 'goal-planning',
-    name: 'Goal Planning',
-    description: 'Set and track your personal and professional goals',
-    icon: '🎯',
-    category: 'Life',
-    color: '#10b981',
-  },
-  // Work & Career
-  {
-    id: 'work-projects',
-    name: 'Work Projects',
-    description: 'Organize all your work projects and tasks',
-    icon: '💼',
-    category: 'Work',
-    color: '#3b82f6',
-  },
-  {
-    id: 'meeting-notes',
-    name: 'Meeting Notes Hub',
-    description: 'Central place for all meeting notes and action items',
-    icon: '📝',
-    category: 'Work',
-    color: '#06b6d4',
-  },
-  {
-    id: 'project-management',
-    name: 'Project Management',
-    description: 'Full project planning with milestones and tasks',
-    icon: '📊',
-    category: 'Work',
-    color: '#0891b2',
-  },
-  // School & Learning
-  {
-    id: 'school-hub',
-    name: 'School Homework Hub',
-    description: 'Track classes, assignments, and deadlines',
-    icon: '📚',
-    category: 'School',
-    color: '#10b981',
-  },
-  {
-    id: 'study-notes',
-    name: 'Study Notes Map',
-    description: 'Connect concepts and build knowledge',
-    icon: '🎓',
-    category: 'School',
-    color: '#14b8a6',
-  },
-  {
-    id: 'knowledge-base',
-    name: 'Knowledge Base',
-    description: 'Organize and connect your learning materials',
-    icon: '📖',
-    category: 'School',
-    color: '#059669',
-  },
-  // Creative & Side Projects
-  {
-    id: 'youtube-content',
-    name: 'YouTube Content Planner',
-    description: 'Plan videos, scripts, and upload schedule',
-    icon: '🎬',
-    category: 'Creative',
-    color: '#ef4444',
-  },
-  {
-    id: 'side-projects',
-    name: 'Side Projects Board',
-    description: 'Track all your side projects and ideas',
-    icon: '🚀',
-    category: 'Creative',
-    color: '#f97316',
-  },
-]
-
-const categories = ['All', 'Life', 'Work', 'School', 'Creative']
+import { LAYOUT_STYLES, buildForest, isCrossLink, nodeSize } from '../boards/boardLayouts'
+import {
+  MIND_MAP_TEMPLATES,
+  TEMPLATE_CATEGORIES,
+  WORKSPACE_MAP_TEMPLATE_ID,
+  previewTemplateGraph,
+  type MindMapTemplate,
+} from '../boards/mindmapTemplates'
 
 interface TemplatesPageProps {
   onSelectTemplate: (templateId: string, templateName?: string) => void
 }
 
-const previewBranches: Record<string, string[]> = {
-  'life-dashboard': ['Family', 'Personal', 'Work', 'Health'],
-  'weekly-planner': ['Brain dump', 'Priorities', 'Schedule', 'Later'],
-  'adhd-task-hub': ['Now', 'Next', 'Waiting', 'Ideas'],
-  'goal-planning': ['Vision', 'Milestones', 'Habits', 'Review'],
-  'work-projects': ['Planning', 'Team', 'Execution', 'Review'],
-  'meeting-notes': ['Agenda', 'Notes', 'Decisions', 'Actions'],
-  'project-management': ['Scope', 'Timeline', 'Tasks', 'Risks'],
-  'school-hub': ['Classes', 'Assignments', 'Schedule', 'Resources'],
-  'study-notes': ['Concepts', 'Questions', 'Sources', 'Connections'],
-  'knowledge-base': ['Learning', 'Ideas', 'Notes', 'Insights'],
-  'youtube-content': ['Ideas', 'Scripts', 'Production', 'Analytics'],
-  'side-projects': ['Ideas', 'Active', 'Next steps', 'Archive'],
+const layoutLabel = (id: string) => LAYOUT_STYLES.find(style => style.id === id)?.label ?? 'Mind map'
+
+// A miniature of the real map: the same nodes, colours and layout the template creates.
+const TemplateThumb = memo(function TemplateThumb({ id }: { id: string }) {
+  const drawing = useMemo(() => {
+    const built = previewTemplateGraph(id)
+    if (!built) return null
+    const boxes = new Map(built.nodes.map(node => [node.id, { ...node.position, ...nodeSize(node) }]))
+    let minX = Infinity
+    let minY = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
+    for (const box of boxes.values()) {
+      minX = Math.min(minX, box.x)
+      minY = Math.min(minY, box.y)
+      maxX = Math.max(maxX, box.x + box.w)
+      maxY = Math.max(maxY, box.y + box.h)
+    }
+    const pad = Math.max(maxX - minX, maxY - minY) * 0.04
+    return { built, boxes, viewBox: `${minX - pad} ${minY - pad} ${maxX - minX + pad * 2} ${maxY - minY + pad * 2}` }
+  }, [id])
+  if (!drawing) return null
+  const { built, boxes, viewBox } = drawing
+  return (
+    <svg className="template-thumb" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      {built.edges.map(edge => {
+        const a = boxes.get(edge.source)
+        const b = boxes.get(edge.target)
+        if (!a || !b) return null
+        const link = isCrossLink(edge)
+        return (
+          <line
+            key={edge.id}
+            x1={a.x + a.w / 2}
+            y1={a.y + a.h / 2}
+            x2={b.x + b.w / 2}
+            y2={b.y + b.h / 2}
+            stroke={link ? 'var(--text-tertiary)' : ((edge.style?.stroke as string | undefined) ?? 'var(--border-default)')}
+            strokeWidth={link ? 1 : 1.5}
+            strokeDasharray={link ? '3 3' : undefined}
+            vectorEffect="non-scaling-stroke"
+          />
+        )
+      })}
+      {built.nodes.map(node => {
+        const box = boxes.get(node.id)!
+        const root = node.data.tone === 'root'
+        const plain = !node.data.color || node.data.color === '#ffffff'
+        return (
+          <rect
+            key={node.id}
+            x={box.x}
+            y={box.y}
+            width={box.w}
+            height={box.h}
+            rx={Math.min(box.h / 2, node.data.shape === 'ellipse' ? box.h / 2 : 12)}
+            fill={root ? 'var(--text-primary)' : node.type === 'note' ? '#fef9c3' : plain ? 'var(--bg-primary)' : node.data.color}
+            stroke={root ? 'var(--text-primary)' : (node.data.borderColor ?? 'var(--border-default)')}
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+          />
+        )
+      })}
+    </svg>
+  )
+})
+
+// The template's main branches and what sits under each, for the preview dialog.
+function branchSummary(id: string) {
+  const built = previewTemplateGraph(id)
+  if (!built) return []
+  const byId = new Map(built.nodes.map(node => [node.id, node]))
+  const forest = buildForest(built.nodes, built.edges)
+  const text = (nodeId: string) => {
+    const data = byId.get(nodeId)?.data
+    return data?.label ?? data?.title ?? 'Note'
+  }
+  return (forest.children.get(forest.roots[0]) ?? []).map(branch => {
+    const node = byId.get(branch)!
+    const kids = forest.children.get(branch) ?? []
+    return {
+      id: branch,
+      label: text(branch),
+      color: node.data.borderColor ?? 'var(--border-default)',
+      children: node.type === 'checklist' ? (node.data.items ?? []).map(item => item.text) : kids.filter(kid => byId.get(kid)?.type !== 'note').map(text),
+    }
+  })
 }
 
 export default function TemplatesPage({ onSelectTemplate }: TemplatesPageProps) {
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
-  const [previewTemplate, setPreviewTemplate] = useState<Template | null>(null)
+  const [previewTemplate, setPreviewTemplate] = useState<MindMapTemplate | null>(null)
   const customTemplates = useLiveQuery(() => db.templates.reverse().sortBy('createdAt'), [], [])
   const customDetails = (template: BoardTemplate) => {
     try {
@@ -150,49 +117,35 @@ export default function TemplatesPage({ onSelectTemplate }: TemplatesPageProps) 
     }
   }
 
-  const filteredTemplates = templates.filter(t => {
-    const matchesCategory = selectedCategory === 'All' || t.category === selectedCategory
-    const matchesSearch =
-      searchQuery === '' ||
-      t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.description.toLowerCase().includes(searchQuery.toLowerCase())
+  const query = searchQuery.trim().toLowerCase()
+  const filteredTemplates = MIND_MAP_TEMPLATES.filter(template => {
+    const matchesCategory = selectedCategory === 'All' || template.category === selectedCategory
+    const matchesSearch = !query || template.name.toLowerCase().includes(query) || template.description.toLowerCase().includes(query)
     return matchesCategory && matchesSearch
   })
-
-  const groupedTemplates = categories.slice(1).reduce(
-    (acc, category) => {
-      acc[category] = filteredTemplates.filter(t => t.category === category)
-      return acc
-    },
-    {} as Record<string, Template[]>
-  )
+  const sections = (selectedCategory === 'All' ? TEMPLATE_CATEGORIES : TEMPLATE_CATEGORIES.filter(category => category === selectedCategory))
+    .map(category => ({ category, items: filteredTemplates.filter(template => template.category === category) }))
+    .filter(section => section.items.length)
+  const showExtras = selectedCategory === 'All' && !query
+  const nodeCount = (id: string) => previewTemplateGraph(id)?.nodes.length ?? 0
+  const preview = previewTemplate ? branchSummary(previewTemplate.id) : []
 
   return (
     <div className="templates-page">
-      {/* Header */}
       <div className="templates-header">
         <div className="templates-header-content">
           <h1 className="templates-title">Templates</h1>
           <p className="templates-subtitle">
-            Get started quickly with pre-built templates for any use case
+            {MIND_MAP_TEMPLATES.length} mind maps ready to make your own. Every one opens as a new map; nothing you have is touched.
           </p>
         </div>
-
-        {/* Search */}
         <div className="templates-search">
-          <input
-            type="text"
-            className="input"
-            placeholder="Search templates..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-          />
+          <input type="text" className="input" placeholder="Search templates..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
         </div>
       </div>
 
-      {/* Category Filter */}
       <div className="templates-categories">
-        {categories.map(category => (
+        {['All', ...TEMPLATE_CATEGORIES].map(category => (
           <button
             key={category}
             className={`templates-category-btn ${selectedCategory === category ? 'active' : ''}`}
@@ -203,9 +156,23 @@ export default function TemplatesPage({ onSelectTemplate }: TemplatesPageProps) 
         ))}
       </div>
 
-      {/* Templates Grid */}
       <div className="templates-content">
-        {customTemplates.length > 0 && selectedCategory === 'All' && (
+        {showExtras && (
+          <div className="template-feature" data-testid="workspace-map-card">
+            <div>
+              <h2>🧠 Map my whole workspace</h2>
+              <p>
+                Builds a second brain from what is already in Atlas: every area, project, task, note, doc, goal, idea and habit becomes a
+                node that opens the real item, with dashed links wherever they reference each other.
+              </p>
+            </div>
+            <button className="btn btn-primary" onClick={() => onSelectTemplate(WORKSPACE_MAP_TEMPLATE_ID, 'Second Brain')}>
+              Build my map
+            </button>
+          </div>
+        )}
+
+        {customTemplates.length > 0 && showExtras && (
           <div className="templates-section">
             <div className="templates-section-heading">
               <div>
@@ -223,10 +190,7 @@ export default function TemplatesPage({ onSelectTemplate }: TemplatesPageProps) 
                     <small>Saved {new Date(template.createdAt).toLocaleDateString()}</small>
                   </div>
                   <div className="template-card-actions">
-                    <button
-                      className="btn btn-primary btn-sm"
-                      onClick={() => onSelectTemplate(template.id, template.name)}
-                    >
+                    <button className="btn btn-primary btn-sm" onClick={() => onSelectTemplate(template.id, template.name)}>
                       Create New Map
                     </button>
                     <button
@@ -241,8 +205,7 @@ export default function TemplatesPage({ onSelectTemplate }: TemplatesPageProps) 
                     <button
                       className="btn btn-ghost btn-sm danger-text"
                       onClick={async () => {
-                        if (confirm(`Delete template “${template.name}”?`))
-                          await db.templates.delete(template.id)
+                        if (confirm(`Delete template “${template.name}”?`)) await db.templates.delete(template.id)
                       }}
                     >
                       Delete
@@ -253,138 +216,86 @@ export default function TemplatesPage({ onSelectTemplate }: TemplatesPageProps) 
             </div>
           </div>
         )}
-        {selectedCategory === 'All' ? (
-          // Grouped by category
-          Object.entries(groupedTemplates).map(
-            ([category, templates]) =>
-              templates.length > 0 && (
-                <div key={category} className="templates-section">
-                  <h2 className="templates-section-title">{category}</h2>
-                  <div className="templates-grid">
-                    {templates.map(template => (
-                      <div
-                        key={template.id}
-                        className="template-card"
-                        onClick={() => setPreviewTemplate(template)}
-                      >
-                        <div className="template-card-icon" style={{ background: template.color }}>
-                          {template.icon}
-                        </div>
-                        <div className="template-card-content">
-                          <h3 className="template-card-title">{template.name}</h3>
-                          <p className="template-card-description">{template.description}</p>
-                        </div>
-                        <div className="template-card-actions">
-                          <button
-                            className="btn btn-primary btn-sm"
-                            onClick={e => {
-                              e.stopPropagation()
-                              onSelectTemplate(template.id, template.name)
-                            }}
-                          >
-                            Create New Map
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+
+        {sections.map(section => (
+          <div key={section.category} className="templates-section">
+            <h2 className="templates-section-title">{section.category}</h2>
+            <div className="templates-grid">
+              {section.items.map(template => (
+                <div key={template.id} className="template-card" data-testid={`template-${template.id}`} onClick={() => setPreviewTemplate(template)}>
+                  <div className="template-thumb-frame">
+                    <TemplateThumb id={template.id} />
+                  </div>
+                  <div className="template-card-content">
+                    <h3 className="template-card-title">
+                      <span aria-hidden="true">{template.icon}</span> {template.name}
+                    </h3>
+                    <p className="template-card-description">{template.description}</p>
+                  </div>
+                  <div className="template-card-actions template-card-footer">
+                    <small>
+                      {nodeCount(template.id).toLocaleString()} nodes · {layoutLabel(template.layout)}
+                    </small>
+                    <button
+                      className="btn btn-primary btn-sm"
+                      onClick={e => {
+                        e.stopPropagation()
+                        onSelectTemplate(template.id, template.name)
+                      }}
+                    >
+                      Create New Map
+                    </button>
                   </div>
                 </div>
-              )
-          )
-        ) : (
-          // Single category
-          <div className="templates-grid">
-            {filteredTemplates.map(template => (
-              <div
-                key={template.id}
-                className="template-card"
-                onClick={() => setPreviewTemplate(template)}
-              >
-                <div className="template-card-icon" style={{ background: template.color }}>
-                  {template.icon}
-                </div>
-                <div className="template-card-content">
-                  <h3 className="template-card-title">{template.name}</h3>
-                  <p className="template-card-description">{template.description}</p>
-                </div>
-                <div className="template-card-actions">
-                  <button
-                    className="btn btn-primary btn-sm"
-                    onClick={e => {
-                      e.stopPropagation()
-                      onSelectTemplate(template.id, template.name)
-                    }}
-                  >
-                    Create New Map
-                  </button>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        )}
+        ))}
 
         {filteredTemplates.length === 0 && (
           <div className="empty-state">
             <div className="empty-state-icon">🔍</div>
             <div className="empty-state-title">No templates found</div>
-            <div className="empty-state-description">
-              Try adjusting your search or category filter
-            </div>
+            <div className="empty-state-description">Try adjusting your search or category filter</div>
           </div>
         )}
       </div>
 
-      {/* Preview Modal */}
       {previewTemplate && (
         <div className="modal-overlay" onClick={() => setPreviewTemplate(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
+          <div className="modal template-preview-modal" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <div className="flex items-center gap-3">
-                <div
-                  className="template-card-icon"
-                  style={{
-                    background: previewTemplate.color,
-                    width: 48,
-                    height: 48,
-                    fontSize: '1.5rem',
-                  }}
-                >
-                  {previewTemplate.icon}
-                </div>
-                <div>
-                  <h2 className="modal-title">{previewTemplate.name}</h2>
-                  <span className="badge badge-default">{previewTemplate.category}</span>
-                </div>
+              <div>
+                <h2 className="modal-title">
+                  {previewTemplate.icon} {previewTemplate.name}
+                </h2>
+                <span className="badge badge-default">{previewTemplate.category}</span>
               </div>
               <button className="modal-close" onClick={() => setPreviewTemplate(null)}>
                 ✕
               </button>
             </div>
             <div className="modal-body">
-              <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-lg)' }}>
-                {previewTemplate.description}
-              </p>
-              <div
-                className="template-map-preview"
-                style={{ '--template-color': previewTemplate.color } as CSSProperties}
-              >
-                <div className="template-preview-center">
-                  <span>{previewTemplate.icon}</span>
-                  <b>{previewTemplate.name}</b>
-                </div>
-                <div className="template-preview-branches">
-                  {(
-                    previewBranches[previewTemplate.id] || ['Ideas', 'Plan', 'Action', 'Review']
-                  ).map((branch, index) => (
-                    <div key={branch} style={{ '--branch-index': index } as CSSProperties}>
-                      <i />
-                      <span>{branch}</span>
-                    </div>
-                  ))}
-                </div>
+              <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-md)' }}>{previewTemplate.description}</p>
+              <div className="template-thumb-frame large">
+                <TemplateThumb id={previewTemplate.id} />
+              </div>
+              <div className="template-branch-list">
+                {preview.slice(0, 16).map(branch => (
+                  <div key={branch.id} style={{ borderLeftColor: branch.color }}>
+                    <b>{branch.label}</b>
+                    {branch.children.length > 0 && (
+                      <span>
+                        {branch.children.slice(0, 5).join(' · ')}
+                        {branch.children.length > 5 ? ` · +${branch.children.length - 5}` : ''}
+                      </span>
+                    )}
+                  </div>
+                ))}
               </div>
               <p className="template-preview-note">
-                Creates a new local map with starter branches. Your current maps stay untouched.
+                {nodeCount(previewTemplate.id).toLocaleString()} nodes, {layoutLabel(previewTemplate.layout).toLowerCase()} layout. Creates a new
+                map; your current maps stay untouched.
               </p>
             </div>
             <div className="modal-footer">

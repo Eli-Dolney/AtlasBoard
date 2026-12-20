@@ -4,6 +4,30 @@ import { NodeResizer } from '@reactflow/node-resizer'
 import { NodeToolbar } from '@reactflow/node-toolbar'
 import '@reactflow/node-resizer/dist/style.css'
 import { parseWikilinks } from '../../lib/links'
+import { openAtlasItem, type AtlasItemType } from '../../lib/navigation'
+import { hashFor } from '../../lib/routes'
+import { nodeFrame } from './boardLayouts'
+
+// Links from a node to real items elsewhere in Atlas, shown as small chips.
+const LINK_CHIPS: { field: string; icon: string; title: string; type?: AtlasItemType }[] = [
+  { field: 'linkedTaskId', icon: '✓', title: 'Open task', type: 'task' },
+  { field: 'linkedNoteId', icon: '📝', title: 'Open note', type: 'note' },
+  { field: 'linkedDocId', icon: '📄', title: 'Open document', type: 'doc' },
+  { field: 'linkedGoalId', icon: '🎯', title: 'Open goal', type: 'goal' },
+  { field: 'linkedEventId', icon: '📅', title: 'Open event', type: 'event' },
+  { field: 'linkedProjectId', icon: '📁', title: 'Open project', type: 'project' },
+  { field: 'linkedIdeaId', icon: '💡', title: 'Open idea', type: 'idea' },
+  { field: 'linkedBoardId', icon: '🗺', title: 'Open mind map' },
+]
+
+// Dark text on light fills, light text on dark ones.
+function readableOn(hex: string): string {
+  const match = /^#([0-9a-f]{6})$/i.exec(hex)
+  if (!match) return '#1e293b'
+  const value = parseInt(match[1], 16)
+  const luminance = (0.299 * ((value >> 16) & 255) + 0.587 * ((value >> 8) & 255) + 0.114 * (value & 255)) / 255
+  return luminance > 0.58 ? '#1e293b' : '#ffffff'
+}
 
 // Color presets for quick selection
 const colorPresets = [
@@ -41,8 +65,25 @@ export function EditableNode({ id, data, selected }: NodeProps) {
     }
   }, [data?.editing, id, setNodes])
 
+  // A node that was just created is hidden until React Flow has measured it,
+  // and a hidden input cannot take focus, so keep trying for a moment. The
+  // placeholder name is selected so typing replaces it.
   useEffect(() => {
-    if (isEditing) inputRef.current?.focus()
+    if (!isEditing) return
+    let tries = 0
+    let timer = 0
+    const focus = () => {
+      const input = inputRef.current
+      if (!input) return
+      input.focus()
+      if (document.activeElement !== input) {
+        if (tries++ < 80) timer = window.setTimeout(focus, 25)
+        return
+      }
+      if (input.value === 'New Node') input.select()
+    }
+    focus()
+    return () => window.clearTimeout(timer)
   }, [isEditing])
 
   const commit = (next: string) => {
@@ -61,18 +102,24 @@ export function EditableNode({ id, data, selected }: NodeProps) {
   const color = data?.color ?? '#ffffff'
   const fontSize: number = data?.fontSize ?? 14
 
-  // Determine if it's a dark background
-  const isDark = color && color !== '#ffffff' && color !== '#f3f4f6'
-
-  const baseStyles: React.CSSProperties = { 
-    background: color,
-    borderColor: isDark ? 'transparent' : '#e2e8f0'
+  // Three looks: the themed root, the themed default surface (white means
+  // "no colour picked"), or a colour the user or a template chose.
+  const isRoot = data?.tone === 'root' && !data?.color
+  const isPlain = !isRoot && color.toLowerCase() === '#ffffff'
+  const textColor = isRoot ? 'var(--bg-primary)' : isPlain ? 'var(--text-primary)' : readableOn(color)
+  const baseStyles: React.CSSProperties = {
+    background: isRoot ? 'var(--text-primary)' : isPlain ? 'var(--bg-primary)' : color,
+    borderColor: data?.borderColor ?? (isRoot ? 'var(--text-primary)' : isPlain || color === '#f3f4f6' ? 'var(--border-default)' : 'transparent'),
   }
+  const chips = LINK_CHIPS.filter(chip => typeof data?.[chip.field] === 'string' && data[chip.field])
 
+  // Hubs of big maps carry very large labels; their box scales with the text.
+  const frame = nodeFrame(fontSize)
+  const scaled: React.CSSProperties = fontSize > 24 ? { padding: `${frame.padY}px ${frame.padX}px`, borderWidth: frame.border } : {}
   let shapeStyles: React.CSSProperties = {}
   switch (shape) {
     case 'rounded':
-      shapeStyles = { borderRadius: 12 }
+      shapeStyles = { borderRadius: frame.radius }
       break
     case 'ellipse':
       shapeStyles = { borderRadius: 9999 }
@@ -121,7 +168,7 @@ export function EditableNode({ id, data, selected }: NodeProps) {
         selected: false,
       }
       setEdges?.(eds =>
-        eds.concat({ id: `e_${Date.now()}`, source: id, target: newId, type: 'smoothstep' } as Edge)
+        eds.concat({ id: `e_${Date.now()}`, source: id, target: newId, type: 'mind' } as Edge)
       )
       return cur.concat(newNode as Node)
     })
@@ -138,7 +185,7 @@ export function EditableNode({ id, data, selected }: NodeProps) {
           ) : (
             <button
               key={i}
-              className="text-blue-600 underline hover:text-blue-800"
+              className="underline"
               onMouseDown={e => e.stopPropagation()}
               onClick={e => {
                 e.stopPropagation()
@@ -155,7 +202,7 @@ export function EditableNode({ id, data, selected }: NodeProps) {
 
   const setColor = (newColor: string) => {
     setNodes(nodes =>
-      nodes.map(n => (n.id === id ? { ...n, data: { ...n.data, color: newColor } } : n))
+      nodes.map(n => (n.id === id ? { ...n, data: { ...n.data, color: newColor, borderColor: undefined } } : n))
     )
   }
 
@@ -167,7 +214,7 @@ export function EditableNode({ id, data, selected }: NodeProps) {
 
   return (
     <div
-      className={`relative min-w-[140px] text-sm transition-all duration-200 ${selected ? 'ring-2 ring-blue-500 ring-offset-2' : ''}`}
+      className="mind-node relative min-w-[140px] text-sm"
       style={{ filter: selected ? 'drop-shadow(0 4px 12px rgba(0,0,0,0.15))' : 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))' }}
       onDoubleClick={e => {
         e.stopPropagation()
@@ -179,7 +226,7 @@ export function EditableNode({ id, data, selected }: NodeProps) {
     >
       <div
         className="border-2 px-4 py-3"
-        style={{ ...baseStyles, ...shapeStyles }}
+        style={{ ...baseStyles, ...scaled, ...shapeStyles }}
       >
         <NodeToolbar isVisible={selected} position={Position.Top} className="flex gap-1 p-1 rounded-lg bg-white shadow-lg border border-slate-200">
           {/* Color presets */}
@@ -265,64 +312,77 @@ export function EditableNode({ id, data, selected }: NodeProps) {
         {isEditing ? (
           <input
             ref={inputRef}
-            className="nodrag nowheel w-full bg-transparent text-slate-900 outline-none font-medium"
-            style={{ fontSize }}
+            className="nodrag nowheel w-full bg-transparent outline-none font-medium"
+            style={{ fontSize, color: textColor }}
             value={value}
             onChange={e => setValue(e.target.value)}
             onBlur={() => commit(value)}
             onKeyDown={e => {
-              if (e.key === 'Enter') commit(value)
+              // These keys finish the edit and go no further: the canvas shortcuts
+              // (Enter adds a sibling, Tab adds a child) are for the next press.
+              if (e.key !== 'Enter' && e.key !== 'Escape' && e.key !== 'Tab') return
+              e.stopPropagation()
+              e.nativeEvent.stopImmediatePropagation()
+              if (e.key === 'Tab') e.preventDefault()
               if (e.key === 'Escape') cancel()
+              else commit(value)
             }}
             onPointerDown={e => e.stopPropagation()}
             onDoubleClick={e => e.stopPropagation()}
             draggable={false}
           />
         ) : (
-          <div 
+          <div
             className="font-medium text-center"
-            style={{ fontSize, color: '#1e293b' }}
+            style={{ fontSize, color: textColor, maxWidth: shape === 'circle' ? undefined : frame.maxLabel, overflowWrap: 'anywhere', lineHeight: 1.4 }}
           >
             {renderLabel(data?.label)}
           </div>
         )}
+        {chips.length > 0 && !isEditing && (
+          <div className="mind-node-links">
+            {chips.map(chip => (
+              <button
+                key={chip.field}
+                className="nodrag"
+                title={chip.title}
+                aria-label={chip.title}
+                onPointerDown={e => e.stopPropagation()}
+                onDoubleClick={e => e.stopPropagation()}
+                onClick={e => {
+                  e.stopPropagation()
+                  const target = String(data[chip.field])
+                  if (chip.type) openAtlasItem(chip.type, target)
+                  else window.location.hash = hashFor('mind', target)
+                }}
+              >
+                {chip.icon}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Connection handles */}
-      {!isCollapsed && (
-        <>
-          <Handle 
-            type="target" 
-            position={Position.Top} 
-            id="t" 
-            className="!w-3 !h-3 !bg-blue-500 !border-2 !border-white"
-          />
-          <Handle 
-            type="source" 
-            position={Position.Bottom} 
-            id="b"
-            className="!w-3 !h-3 !bg-blue-500 !border-2 !border-white"
-          />
-          <Handle 
-            type="source" 
-            position={Position.Left} 
-            id="l"
-            className="!w-3 !h-3 !bg-blue-500 !border-2 !border-white"
-          />
-          <Handle 
-            type="target" 
-            position={Position.Right} 
-            id="r"
-            className="!w-3 !h-3 !bg-blue-500 !border-2 !border-white"
-          />
-        </>
-      )}
-      
+      {/* Connection handles. Always present: a collapsed node still needs its incoming edge. */}
+      <Handle type="target" position={Position.Top} id="t" className="mind-handle" />
+      <Handle type="source" position={Position.Bottom} id="b" className="mind-handle" />
+      <Handle type="source" position={Position.Left} id="l" className="mind-handle" />
+      <Handle type="target" position={Position.Right} id="r" className="mind-handle" />
+
       {/* Collapsed indicator */}
       {isCollapsed && (
-        <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-slate-400 text-white text-xs flex items-center justify-center font-bold">
+        <button
+          className="mind-node-expand nodrag"
+          title="Expand branch"
+          aria-label="Expand branch"
+          onPointerDown={e => e.stopPropagation()}
+          onClick={e => {
+            e.stopPropagation()
+            setNodes(nodes => nodes.map(n => (n.id === id ? { ...n, data: { ...n.data, collapsed: false } } : n)))
+          }}
+        >
           +
-        </div>
+        </button>
       )}
     </div>
   )
