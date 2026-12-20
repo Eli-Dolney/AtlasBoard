@@ -1,0 +1,74 @@
+/* Connections: a full-bleed canvas graph with floating neutral panels. */
+
+.graph-page { position:relative; width:100%; height:100%; overflow:hidden; background:var(--bg-secondary); }
+
+.graph-canvas { position:absolute; inset:0; width:100%; height:100%; display:block; cursor:grab; touch-action:none; }
+
+.graph-panel { position:absolute; z-index:5; display:flex; flex-direction:column; gap:8px; padding:12px; border:1px solid var(--border-light); border-radius:12px; background:var(--bg-primary); color:var(--text-primary); box-shadow:var(--shadow-md); }
+
+.graph-controls { top:12px; left:12px; width:260px; max-height:calc(100% - 24px); overflow-y:auto; }
+
+.graph-detail { top:12px; right:12px; width:270px; max-height:calc(100% - 24px); }
+
+.graph-title { font-size:14px; font-weight:650; }
+
+.graph-detail-title { padding-right:22px; font-size:14px; font-weight:650; line-height:1.35; overflow-wrap:anywhere; }
+
+.graph-stats { font-size:11.5px; color:var(--text-tertiary); }
+
+.graph-search { width:100%; padding:7px 9px; border:1px solid var(--border-default); border-radius:8px; background:var(--bg-secondary); color:var(--text-primary); font-size:13px; outline:none; }
+
+.graph-search:focus { border-color:var(--brand-primary); }
+
+.graph-results, .graph-legend, .graph-related { display:flex; flex-direction:column; gap:2px; }
+
+.graph-legend { max-height:180px; overflow-y:auto; padding-top:6px; border-top:1px solid var(--border-light); }
+
+.graph-related { overflow-y:auto; padding-top:6px; border-top:1px solid var(--border-light); }
+
+.graph-results button, .graph-legend button, .graph-related button { display:flex; align-items:center; gap:8px; width:100%; padding:5px 6px; border:0; border-radius:6px; background:transparent; color:var(--text-primary); font-size:12.5px; text-align:left; cursor:pointer; }
+
+.graph-results button:hover, .graph-legend button:hover, .graph-related button:hover { background:var(--bg-hover); }
+
+.graph-panel i { flex-shrink:0; width:8px; height:8px; border-radius:999px; }
+
+.graph-panel button span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+.graph-panel button small { flex-shrink:0; color:var(--text-tertiary); font-size:11px; }
+
+.graph-buttons { display:flex; flex-wrap:wrap; gap:6px; }
+
+.graph-buttons button, .graph-open { padding:5px 9px; border:1px solid var(--border-default); border-radius:7px; background:var(--bg-primary); color:var(--text-secondary); font-size:12px; cursor:pointer; }
+
+.graph-buttons button:hover, .graph-open:hover { background:var(--bg-hover); color:var(--text-primary); }
+
+.graph-buttons button.is-on { border-color:var(--brand-primary); background:var(--brand-primary); color:var(--accent-contrast); }
+
+.graph-open { align-self:flex-start; }
+
+.graph-close { position:absolute; top:8px; right:8px; width:24px; height:24px; border:0; border-radius:6px; background:transparent; color:var(--text-tertiary); cursor:pointer; }
+
+.graph-close:hover { background:var(--bg-hover); color:var(--text-primary); }
+
+.graph-hint, .graph-empty-note { font-size:11px; line-height:1.4; color:var(--text-tertiary); }
+
+.graph-empty-note { padding:4px 6px; }
+
+.graph-empty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:24px; color:var(--text-secondary); text-align:center; pointer-events:none; }
+
+.graph-empty b { color:var(--text-primary); font-size:15px; }
+
+.graph-empty span { max-width:40ch; font-size:13px; line-height:1.5; }
+
+@media (max-width:760px) {
+  .graph-controls { right:12px; width:auto; max-height:40%; }
+  .graph-hint, .graph-legend { display:none; }
+  .graph-detail { top:auto; bottom:12px; left:12px; width:auto; max-height:34%; }
+}
+
+/* The detail panel can open right under the pointer. It lets clicks through
+   for a moment so the second click of a double-click still reaches the node. */
+
+@keyframes graph-detail-arrive { from { pointer-events:none; } to { pointer-events:none; } }
+
+.graph-detail { animation:graph-detail-arrive .45s; }
